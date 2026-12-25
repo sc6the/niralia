@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell.Io
 import ".."
 
-// The pixel mascot of the terminal greeting, in the wallpaper's colours. Click to pet it.
+// The pixel mascot of the terminal greeting, in the wallpaper's colours. Click to pet it and to hear what it has to tell.
 WidgetBody {
     id: body
     readonly property string mascotId: frame?.host.mascotId ?? ""
@@ -104,5 +104,5 @@ WidgetBody {
             }
         }
     }
-    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { love.restart(); jump.restart(); } }
+    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { love.restart(); jump.restart(); body.frame.host.tell(body.frame.widgetId); } }
 }

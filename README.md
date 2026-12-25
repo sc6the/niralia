@@ -101,6 +101,10 @@ volume, battery, mascot, shortcuts, and pictures or GIFs. They sit on the wallpa
 never affect tiling, and stop working while windows cover them. Edit them with the
 widget button in the dock, or `niralia widgets`.
 
+The mascot can say notifications in a speech bubble instead of the usual popups, stay
+on top of windows while clicks pass through it, and tell the weather, time, current
+song, or CPU, GPU or RAM usage when clicked.
+
 ### niri and nirimod
 
 The shared look goes into a read-only file that niri reads first. Your own files in
@@ -162,9 +166,13 @@ default wallpaper. After that, three features use the internet:
 
 - The lyrics widget, which is on the desktop by default, sends the title and artist
   of the playing song to [LRCLIB](https://lrclib.net). Remove the widget to stop it.
-- The weather widget sends the city you type into it to
+- The weather widget, and a mascot set to tell the weather, send the city you type to
   [Open-Meteo](https://open-meteo.com).
 - The gallery contacts Wallhaven when you open that tab.
+
+Niri does not report how far a workspace is scrolled. To know which widgets are covered,
+`niralia-view` looks for window edges in a strip across the middle of the screen. The
+picture stays in memory and is never saved or sent.
 
 ## Third-party parts
 

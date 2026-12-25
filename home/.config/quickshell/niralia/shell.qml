@@ -171,14 +171,17 @@ ShellRoot {
 
     WidgetLayer {
         id: widgetLayer
-        readonly property var workspace: shell.workspaces.find(ws => ws.is_active && ws.output === shell.mainScreen?.name) ?? null
+        workspace: shell.workspaces.find(ws => ws.is_active && ws.output === shell.mainScreen?.name) ?? null
         readonly property var activeSize: shell.windows[workspace?.active_window_id]?.layout?.window_size ?? [0, 0]
         screen: shell.mainScreen
         editing: shell.editingWidgets
         raised: !shell.overviewOpen && shell.clearedWorkspaces.includes(workspace?.id)
         overFullscreen: activeSize[0] >= shell.mainScreen?.width && activeSize[1] >= shell.mainScreen?.height
         windows: Object.values(shell.windows).filter(window => window.workspace_id === workspace?.id)
+        monitor: shell.mainScreen
         outputWidth: shell.mainScreen?.width ?? 0
+        outputHeight: shell.mainScreen?.height ?? 0
+        overview: shell.overviewOpen
         mascotId: barLoader.item?.selectedMascot ?? "cat"
         onDone: shell.editWidgets(false)
     }

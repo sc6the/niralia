@@ -36,15 +36,15 @@ PanelWindow {
     readonly property alias player: dock.player
     readonly property alias dockPinned: dock.pinned
     readonly property alias trayCount: tray.count
-    readonly property real mediaSpace: shownLayout.center.includes("dock")
-        ? Math.max(98, Math.min(366, width - 2 * Math.max(leftZone.fixedWidth, rightZone.fixedWidth) - 34)) : 366
+    readonly property real mediaSpace: Math.max(98, Math.min(366, width - 2 * Math.max(leftZone.fixedWidth, rightZone.fixedWidth) - 34))
+    readonly property bool mediaShown: media.playbackMix > .5
+    readonly property real centerWidth: Math.max(centerZone.width, media.visible ? media.width : 0)
     readonly property real titleSpace: {
         const limit = Settings.get("bar.titleWidth") ?? 600;
         const side = shownLayout.left.includes("title") ? leftZone : shownLayout.right.includes("title") ? rightZone : null;
         if (!side)
-            return Math.min(limit, width - 2 * Math.max(leftZone.fixedWidth, rightZone.fixedWidth) - centerZone.fixedWidth - 40);
-        const beside = shownLayout[side.name].includes("dock") ? 200 : 0;
-        return Math.min(limit, (width - centerZone.width) / 2 - side.fixedWidth - beside - 22);
+            return Math.min(limit, width - 2 * Math.max(leftZone.fixedWidth, rightZone.fixedWidth) - Math.max(centerZone.fixedWidth, media.visible ? media.width : 0) - 40);
+        return Math.min(limit, (width - centerWidth) / 2 - side.fixedWidth - 22);
     }
 
     // Name of the menu opened by hovering. Clicking its button clears this, which pins the menu.
@@ -257,6 +257,19 @@ PanelWindow {
             bar: bar
             name: "center"
             anchors.centerIn: parent
+            opacity: Math.max(0, 1 - media.playbackMix * 1.8)
+            enabled: !media.enabled
+        }
+        MediaIsland {
+            id: media
+            anchors.centerIn: parent
+            player: bar.player
+            outputId: bar.outputId
+            maximumWidth: bar.mediaSpace
+            allowed: !bar.editing
+            selected: bar.dockPinned
+            onHoveredChanged: { bar.hoverKey("media", hovered); if (hovered) bar.hoverDock(); }
+            onClicked: bar.toggleDock()
         }
         BarZone {
             id: rightZone
@@ -361,8 +374,8 @@ PanelWindow {
         selectedMascot: bar.selectedMascot
         mascotOptions: mascots.options
         sleepingMascot: mascots.preset.closed
-        triggerHovered: bar.hoveredKey === "dock"
-        onOpenChanged: if (open) bar.place(dock, "dock")
+        triggerHovered: bar.hoveredKey === "dock" || bar.hoveredKey === "media"
+        onOpenChanged: if (open) bar.place(dock, bar.hoveredKey === "media" ? "media" : "dock")
         onClose: bar.close()
         onEditWidgets: bar.editWidgets()
         onEditBar: bar.startEditing()

@@ -14,7 +14,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        visible: !["cookie", "bare"].includes(card.shape)
+        visible: !["cookie", "shadow", "bare"].includes(card.shape)
         color: card.shape === "outline" ? "transparent" : card.fill
         border.width: card.shape === "outline" ? 2 : 0
         border.color: Qt.alpha(Theme.accent, card.strength)

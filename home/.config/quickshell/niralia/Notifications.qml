@@ -13,6 +13,8 @@ Singleton {
     property var history: []
     property var popups: []
     property var live: ({})
+    // A mascot says them, so the usual popups stay away.
+    property bool spoken: false
     readonly property int count: history.length
     readonly property bool silent: Settings.get("notifications.dnd") === true
     readonly property var apps: [...new Set(history.map(entry => entry.app).concat(Settings.get("notifications.muted") ?? []))].filter(Boolean).sort()

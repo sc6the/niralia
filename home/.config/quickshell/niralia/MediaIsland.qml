@@ -4,17 +4,13 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell.Io
 
+// The playing song. It takes the place of everything in the middle of the bar.
 NiraliaButton {
     id: island
     required property var player
     required property int outputId
     required property real maximumWidth
-    required property bool charging
-    required property bool lowBattery
-    required property string mascotId
-    readonly property var mascotOptions: mascot.options
-    readonly property string sleepingMascot: mascot.preset.closed
-    readonly property real restingWidth: mascot.implicitWidth + leftPadding + rightPadding
+    readonly property real restingWidth: 100
     readonly property bool playing: player?.isPlaying ?? false
     readonly property string track: player?.trackTitle || player?.identity || "Playing"
     readonly property url artwork: player?.trackArtUrl ?? ""
@@ -22,10 +18,14 @@ NiraliaButton {
     property var levels: silent
     property string displayedTrack: ""
     property url displayedArtwork: ""
-    property real playbackMix: playing ? 1 : 0
+    // Off while the bar is edited.
+    property bool allowed: true
+    property real playbackMix: playing && allowed ? 1 : 0
+    visible: playbackMix > 0
+    enabled: playing && allowed
     property real mediaWidth: Math.max(restingWidth, Math.min(maximumWidth, Math.max(180, title.implicitWidth + 90)))
     Accessible.name: playing ? "Now playing: " + track + ". Open command dock" : "Command dock"
-    implicitHeight: Math.max(33, mascot.implicitHeight + topPadding + bottomPadding)
+    implicitHeight: 33
     implicitWidth: restingWidth + (mediaWidth - restingWidth) * playbackMix
     padding: 4
     horizontalPadding: 9
@@ -90,17 +90,6 @@ NiraliaButton {
 
     contentItem: Item {
         clip: true
-
-        DockMascot {
-            id: mascot
-            anchors.centerIn: parent
-            animate: island.visible && island.playbackMix < 0.62
-            charging: island.charging
-            lowBattery: island.lowBattery
-            mascotId: island.mascotId
-            opacity: Math.max(0, 1 - island.playbackMix * 1.8)
-            transform: Translate { y: -3 * island.playbackMix }
-        }
 
         Rectangle {
             id: titleMask

@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Find out how far niri has scrolled a workspace.
+
+Niri does not report this, and sends no event when it is scrolled with the touchpad. The widths
+of the columns are known, so their edges are looked for in a band across the middle of the screen.
+Nothing is stored or sent anywhere. The compositor is only asked for a picture when something changed.
+
+Reads one JSON object per line: {"id", "output", "width", "y", "height", "gap", "columns": [width, ...], "guess"}
+An object without columns pauses. Prints "id position", the left edge of the first column on the screen.
+"""
+import json
+import mmap
+import os
+import select
+import socket
+import struct
+import sys
+import time
+
+PAUSE = .25
+STEP = 8
+CONTRAST = 7
+
+
+class Wayland:
+    def __init__(self):
+        path = os.environ.get("WAYLAND_DISPLAY", "wayland-0")
+        if not path.startswith("/"):
+            path = os.path.join(os.environ["XDG_RUNTIME_DIR"], path)
+        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.socket.connect(path)
+        self.buffer = b""
+        self.last = 1
+        self.handlers = {1: self.on_display}
+        self.names = {}
+        self.outputs = {}
+        registry = self.new(self.on_global)
+        self.send(1, 1, struct.pack("=I", registry))
+        self.registry = registry
+        self.roundtrip()
+        self.shm = self.bind("wl_shm", 1, lambda *_: None)
+        self.manager = self.bind("zwlr_screencopy_manager_v1", 3, lambda *_: None)
+        for name, version in self.names.get("wl_output", []):
+            if version >= 4:
+                self.bind_output(name)
+        self.roundtrip()
+
+    def new(self, handler):
+        self.last += 1
+        self.handlers[self.last] = handler
+        return self.last
+
+    def send(self, target, opcode, data=b"", fds=()):
+        message = struct.pack("=II", target, (len(data) + 8) << 16 | opcode) + data
+        if fds:
+            socket.send_fds(self.socket, [message], fds)
+        else:
+            self.socket.sendall(message)
+
+    def on_display(self, opcode, data):
+        if opcode == 0:
+            raise RuntimeError("Wayland error: " + data[12:].split(b"\0")[0].decode())
+        self.handlers.pop(struct.unpack("=I", data[:4])[0], None)
+
+    def on_global(self, opcode, data):
+        if opcode == 0:
+            name, size = struct.unpack("=II", data[:8])
+            interface = data[8:8 + size - 1].decode()
+            version = struct.unpack("=I", data[-4:])[0]
+            self.names.setdefault(interface, []).append((name, version))
+            if interface == "wl_output" and hasattr(self, "manager") and version >= 4:
+                self.bind_output(name)
+
+    def bind_name(self, name, interface, version, handler):
+        target = self.new(handler)
+        text = interface.encode() + b"\0"
+        self.send(self.registry, 0, struct.pack("=II", name, len(text)) + text.ljust(-(-len(text) // 4) * 4, b"\0")
+                  + struct.pack("=II", version, target))
+        return target
+
+    def bind(self, interface, version, handler):
+        found = self.names.get(interface)
+        if not found or found[0][1] < version:
+            raise RuntimeError(interface + " is not supported")
+        return self.bind_name(found[0][0], interface, version, handler)
+
+    def bind_output(self, name):
+        def described(opcode, data):
+            if opcode == 4:
+                size = struct.unpack("=I", data[:4])[0]
+                self.outputs[data[4:4 + size - 1].decode()] = target
+        target = self.bind_name(name, "wl_output", 4, described)
+
+    def dispatch(self):
+        data = self.socket.recv(65536)
+        if not data:
+            raise SystemExit(0)
+        self.buffer += data
+        while len(self.buffer) >= 8:
+            target, head = struct.unpack("=II", self.buffer[:8])
+            size = head >> 16
+            if len(self.buffer) < size:
+                break
+            body, self.buffer = self.buffer[8:size], self.buffer[size:]
+            handler = self.handlers.get(target)
+            if handler:
+                handler(head & 0xffff, body)
+
+    def roundtrip(self):
+        done = []
+        self.send(1, 0, struct.pack("=I", self.new(lambda *_: done.append(True))))
+        while not done:
+            self.dispatch()
+
+
+class Picture:
+    """One picture of a band of the screen. `done` gets the picture, or None."""
+    memory = None
+    size = 0
+    pool = 0
+
+    def __init__(self, wayland, request, wait, done):
+        self.wayland, self.wait, self.done = wayland, wait, done
+        self.shape = None
+        self.wl_buffer = 0
+        self.frame = wayland.new(self.on_frame)
+        wayland.send(wayland.manager, 1, struct.pack("=IiIiiii", self.frame, 0, wayland.outputs[request["output"]],
+                                                     0, int(request["y"]), int(request["width"]), int(request["height"])))
+
+    def on_frame(self, opcode, data):
+        way = self.wayland
+        if opcode == 0:
+            shape = struct.unpack("=IIII", data)
+            # Any of the 32-bit formats. Which channel is which does not matter here.
+            if shape[3] == shape[1] * 4:
+                self.shape = shape
+        elif opcode == 6:
+            if not self.shape:
+                return self.close(None)
+            kind, width, height, stride = self.shape
+            if Picture.size < stride * height:
+                if Picture.pool:
+                    way.send(Picture.pool, 1)
+                    Picture.memory.close()
+                Picture.size = stride * height
+                fd = os.memfd_create("niralia-view")
+                os.ftruncate(fd, Picture.size)
+                Picture.memory = mmap.mmap(fd, Picture.size)
+                Picture.pool = way.new(lambda *_: None)
+                way.send(way.shm, 0, struct.pack("=Ii", Picture.pool, Picture.size), [fd])
+                os.close(fd)
+            self.wl_buffer = way.new(lambda *_: None)
+            way.send(Picture.pool, 0, struct.pack("=IiiiiI", self.wl_buffer, 0, width, height, stride, kind))
+            way.send(self.frame, 2 if self.wait else 0, struct.pack("=I", self.wl_buffer))
+        elif opcode == 2:
+            self.close(self.shape)
+        elif opcode == 3:
+            self.close(None)
+
+    def close(self, shape):
+        self.wayland.send(self.frame, 1)
+        if self.wl_buffer:
+            self.wayland.send(self.wl_buffer, 0)
+        self.done(shape)
+
+
+def edges(shape):
+    """For every x, the share of rows whose colour changes there."""
+    _kind, width, height, stride = shape
+    counts = [0] * (width + 2)
+    rows = range(0, height, STEP)
+    for y in rows:
+        line = Picture.memory[y * stride:y * stride + width * 4]
+        # Green is the second byte in every common format, and close to the brightness.
+        green, other = line[1::4], line[2::4]
+        for x, (a, b, c, d) in enumerate(zip(green, green[1:], other, other[1:]), 1):
+            if abs(a - b) + abs(c - d) > CONTRAST:
+                counts[x] += 1
+    share = [count / len(rows) for count in counts]
+    # An edge can be a pixel wide when the screen is scaled or the view is moving.
+    return [max(share[max(0, x - 1):x + 2]) for x in range(width + 1)]
+
+
+def locate(shape, request, previous):
+    scale = shape[1] / request["width"]
+    found = edges(shape)
+    width, gap, lines, snaps, start = request["width"], request["gap"], [], set(), 0
+    for column in request["columns"]:
+        lines += [start, start + column]
+        snaps |= {round(gap - start), round(width - gap - column - start), round((width - column) / 2 - start)}
+        start += column + gap
+    likely = {round(value) for value in (request["guess"], previous) if value is not None}
+    best = None
+    strong = [x / scale for x, share in enumerate(found) if share >= .3]
+    for position in {round(x - line) for x in strong for line in lines}:
+        seen = [found[round((position + line) * scale)] for line in lines if 3 < position + line < width - 3]
+        if not seen:
+            continue
+        score = sum(seen) / len(seen)
+        if min(seen) < .3 or score < (.55 if len(seen) > 1 else .75) or len(seen) == 1 and position not in snaps:
+            continue
+        # Every further edge that is found counts, or a part of the columns would match as well as all of them.
+        score = sum(seen) - .35 * len(seen) + (.12 if position in likely else 0) + (.08 if position in snaps else 0)
+        if best is None or score > best[0]:
+            best = (score, position)
+    return best and best[1]
+
+
+def main():
+    wayland = Wayland()
+    state = {"request": None, "busy": False, "again": False, "next": 0, "previous": None, "sent": None}
+    pending = b""
+
+    def finished(shape, request):
+        state["busy"] = False
+        state["next"] = time.monotonic() + PAUSE
+        if not shape:
+            state["next"] += 1
+        elif request is state["request"]:
+            position = locate(shape, request, state["previous"])
+            if position is not None:
+                state["previous"] = position
+                if (request["id"], position) != state["sent"]:
+                    state["sent"] = (request["id"], position)
+                    print(request["id"], position, flush=True)
+
+    while True:
+        request, now = state["request"], time.monotonic()
+        ready = request and not state["busy"]
+        if ready and now >= state["next"]:
+            if request["output"] in wayland.outputs:
+                state["busy"] = True
+                # The first picture of a new arrangement is taken at once, later ones when something has changed.
+                Picture(wayland, request, not state["again"], lambda shape, request=request: finished(shape, request))
+                state["again"] = False
+            else:
+                state["next"] = now + 2
+            continue
+        readable = select.select([wayland.socket, 0], [], [], max(0, state["next"] - now) if ready else None)[0]
+        if wayland.socket in readable:
+            wayland.dispatch()
+        if 0 in readable:
+            data = os.read(0, 65536)
+            if not data:
+                return
+            *lines, pending = (pending + data).split(b"\n")
+            if lines:
+                request = json.loads(lines[-1])
+                state.update(request=request if request.get("columns") else None, again=True, previous=None)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, OSError) as error:
+        sys.exit("niralia-view: " + str(error))
+    except KeyboardInterrupt:
+        pass

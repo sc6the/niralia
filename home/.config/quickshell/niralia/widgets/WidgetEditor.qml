@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import ".."
+import "../settings"
 
 // Toolbar, widget gallery, and the settings of the selected widget.
 Item {
@@ -158,11 +159,11 @@ Item {
                     }
                 }
             }
-            Heading { text: "Background"; visible: editor.widget?.shape !== "bare" }
+            Heading { text: editor.widget?.shape === "shadow" ? "Shadow" : "Background"; visible: editor.widget?.shape !== "bare" }
             NiraliaSlider {
                 Layout.fillWidth: true
                 visible: editor.widget?.shape !== "bare"
-                Accessible.name: "Background strength"
+                Accessible.name: editor.widget?.shape === "shadow" ? "Shadow strength" : "Background strength"
                 from: 10
                 to: 100
                 stepSize: 5
@@ -172,7 +173,8 @@ Item {
             Repeater {
                 // Rebuilt only for another widget or look, so typing does not lose the cursor.
                 model: ScriptModel {
-                    values: (editor.info?.options ?? []).filter(entry => !entry.look || entry.look === WidgetStore.look(editor.widget)?.key)
+                    values: (editor.info?.options ?? []).filter(entry => (!entry.look || entry.look === WidgetStore.look(editor.widget)?.key)
+                                                                          && (!entry.when || WidgetStore.option(editor.widget, entry.when[0]) === entry.when[1]))
                                                         .map(entry => editor.widget.id + " " + entry.key)
                 }
                 ColumnLayout {
@@ -203,6 +205,15 @@ Item {
                         visible: setting.entry.kind === "file"
                         text: "\u{f0256} Choose file"
                         onClicked: editor.host.pickPicture(setting.widgetId, setting.key)
+                    }
+                    Picker {
+                        Layout.fillWidth: true
+                        visible: setting.entry.kind === "choice"
+                        Accessible.name: setting.entry.name ?? ""
+                        options: setting.entry.choices ?? []
+                        value: setting.value
+                        popup.margins: 8
+                        onChosen: value => WidgetStore.configure(setting.widgetId, setting.key, value)
                     }
                     WidgetField {
                         id: field

@@ -10,3 +10,6 @@ WidgetBody 1.0 WidgetBody.qml
 WidgetEditor 1.0 WidgetEditor.qml
 WidgetField 1.0 WidgetField.qml
 WidgetRing 1.0 WidgetRing.qml
+WindowTracker 1.0 WindowTracker.qml
+MascotLayer 1.0 MascotLayer.qml
+MascotBubble 1.0 MascotBubble.qml

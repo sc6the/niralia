@@ -13,7 +13,8 @@ PanelWindow {
     readonly property int gap: Settings.shared("gaps")
     readonly property int radius: Theme.radius("notifications")
 
-    visible: Notifications.popups.length > 0
+    readonly property var popups: Notifications.spoken ? [] : Notifications.popups
+    visible: popups.length > 0
     anchors { top: atTop; bottom: !atTop; left: place.endsWith("left"); right: place.endsWith("right") }
     // The surface is larger than the cards to leave room for their shadow.
     margins {
@@ -47,7 +48,7 @@ PanelWindow {
 
         Repeater {
             id: cards
-            model: ScriptModel { values: Notifications.popups; objectProp: "key" }
+            model: ScriptModel { values: surface.popups; objectProp: "key" }
             Item {
                 id: card
                 required property var modelData

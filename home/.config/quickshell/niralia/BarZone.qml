@@ -32,7 +32,7 @@ Row {
             id: slot
             required property string modelData
             readonly property string key: modelData
-            readonly property bool flexible: key === "title" || key === "dock"
+            readonly property bool flexible: key === "title"
             readonly property bool dragged: zone.bar.dragKey === key
             anchors.verticalCenter: parent?.verticalCenter
             width: loader.width

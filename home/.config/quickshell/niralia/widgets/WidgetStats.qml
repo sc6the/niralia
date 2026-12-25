@@ -8,6 +8,8 @@ Singleton {
     id: stats
     property int users: 0
     property real cpu: 0
+    // Usage is the difference between two readings.
+    property bool cpuReady: false
     property real memory: 0
     property real gpu: -1
     property real disk: 0
@@ -28,7 +30,7 @@ Singleton {
     }
     function remember(history: var, value: real): var { return history.concat(value).slice(-40); }
 
-    onUsersChanged: if (users === 0) { lastCpu = null; lastNet = null; }
+    onUsersChanged: if (users === 0) { lastCpu = null; lastNet = null; cpuReady = false; }
 
     Timer {
         interval: 2000
@@ -43,6 +45,7 @@ Singleton {
             if (stats.heatPath) heatFile.reload();
         }
     }
+    Timer { interval: 500; running: stats.users > 0 && !stats.cpuReady; onTriggered: cpuFile.reload() }
     Timer {
         interval: 60000
         repeat: true
@@ -58,8 +61,12 @@ Singleton {
             const fields = text().slice(0, text().indexOf("\n")).trim().split(/\s+/).slice(1, 9).map(Number);
             const sample = {idle: fields[3] + fields[4], total: fields.reduce((sum, value) => sum + value, 0)};
             const last = stats.lastCpu;
+            // Too close together to tell anything.
+            if (last && sample.total - last.total < 20)
+                return;
             if (last && sample.total > last.total) {
                 stats.cpu = Math.max(0, 1 - (sample.idle - last.idle) / (sample.total - last.total));
+                stats.cpuReady = true;
                 stats.cpuHistory = stats.remember(stats.cpuHistory, stats.cpu);
             }
             stats.lastCpu = sample;

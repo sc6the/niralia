@@ -12,7 +12,7 @@ QtObject {
         {key: "network", name: "Network", icon: "󰖩", zone: "left", component: network},
         {key: "workspaces", name: "Workspaces", icon: "󰍹", zone: "left", component: workspaces},
         {key: "title", name: "Window title", icon: "󰖯", zone: "left", component: title},
-        {key: "dock", name: "Mascot and media", icon: "󰄛", zone: "center", component: dock},
+        {key: "dock", name: "Mascot", icon: "󰄛", zone: "center", component: dock},
         {key: "clock", name: "Clock", icon: "󰥔", zone: "center", component: clock},
         {key: "memory", name: "Memory", icon: "󰍛", zone: "right", component: memory},
         {key: "volume", name: "Volume", icon: "󰕾", zone: "right", component: volume},
@@ -119,14 +119,19 @@ QtObject {
         }
     }
     readonly property Component dock: Component {
-        MediaIsland {
-            player: elements.bar.player
-            outputId: elements.bar.outputId
-            maximumWidth: elements.bar.mediaSpace
-            charging: elements.bar.battery?.state === UPowerDeviceState.Charging
-            lowBattery: elements.bar.battery?.state === UPowerDeviceState.Discharging && elements.bar.battery.percentage <= .20
-            mascotId: elements.bar.selectedMascot
-            selected: elements.bar.dockPinned
+        NiraliaButton {
+            id: mascotButton
+            Accessible.name: "Command dock"
+            padding: 4
+            horizontalPadding: 9
+            implicitHeight: Math.max(33, implicitContentHeight + topPadding + bottomPadding)
+            background: null
+            contentItem: DockMascot {
+                animate: mascotButton.visible && !(elements.bar.mediaShown && elements.bar.shownLayout.center.includes("dock"))
+                charging: elements.bar.battery?.state === UPowerDeviceState.Charging
+                lowBattery: elements.bar.battery?.state === UPowerDeviceState.Discharging && elements.bar.battery.percentage <= .20
+                mascotId: elements.bar.selectedMascot
+            }
             onHoveredChanged: if (hovered) elements.bar.hoverDock()
             onClicked: elements.bar.toggleDock()
         }

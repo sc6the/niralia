@@ -19,7 +19,7 @@ Singleton {
     readonly property var shapes: [
         {key: "synced", name: "Synced"}, {key: "rounded", name: "Rounded"}, {key: "soft", name: "Soft"}, {key: "pill", name: "Pill"},
         {key: "leaf", name: "Leaf"}, {key: "cookie", name: "Cookie"}, {key: "outline", name: "Outline"},
-        {key: "bare", name: "None"}
+        {key: "shadow", name: "Drop shadow"}, {key: "bare", name: "None"}
     ]
 
     // Every look can bring its own size and shape. Options are shown in the editor.
@@ -74,7 +74,12 @@ Singleton {
             {key: "command", name: "Command", kind: "text", value: "thunar"}], looks: [
             {key: "icon", name: "Icon", size: [5, 5], shape: "synced"},
             {key: "label", name: "Label", size: [9, 4], shape: "pill"}]},
-        {type: "mascot", name: "Mascot", icon: "\u{f03e9}", source: "MascotWidget.qml", looks: [
+        {type: "mascot", name: "Mascot", icon: "\u{f03e9}", source: "MascotWidget.qml", options: [
+            {key: "bubble", name: "Say notifications", kind: "toggle", value: false},
+            {key: "onTop", name: "Stay on top of windows", kind: "toggle", value: false},
+            {key: "topic", name: "Say when clicked", kind: "choice", value: "time", choices: [
+                ["weather", "Weather"], ["ram", "RAM"], ["gpu", "GPU"], ["cpu", "CPU"], ["time", "Time"], ["song", "Current song"], ["none", "Nothing"]]},
+            {key: "city", name: "City", kind: "text", value: "", when: ["topic", "weather"]}], looks: [
             {key: "pet", name: "Pet", size: [12, 12], shape: "bare"},
             {key: "framed", name: "Framed", size: [14, 14], shape: "cookie"}]},
         {type: "battery", name: "Battery", icon: "\u{f0079}", source: "BatteryWidget.qml", looks: [
@@ -105,6 +110,12 @@ Singleton {
         const looks = info(widget?.type ?? "")?.looks ?? [];
         return looks.find(entry => entry.key === widget.look) ?? looks[0] ?? null;
     }
+    // Saved in grid steps, and kept on screens smaller than the one they were arranged on.
+    function cells(widget: var): var {
+        const w = Math.min(widget?.w ?? 1, columns), h = Math.min(widget?.h ?? 1, rows);
+        return {x: Math.max(0, Math.min(columns - w, widget?.x ?? 0)), y: Math.max(0, Math.min(rows - h, widget?.y ?? 0)), w: w, h: h};
+    }
+    function staysOnTop(widget: var): bool { return widget?.type === "mascot" && !!option(widget, "onTop"); }
     function option(widget: var, key: string): var {
         return widget?.config?.[key] ?? info(widget?.type ?? "")?.options?.find(entry => entry.key === key)?.value;
     }

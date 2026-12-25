@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import ".."
 
 // One placed widget: position, shape, content, and the handles shown while editing.
@@ -10,15 +11,17 @@ Item {
     readonly property var widget: WidgetStore.find(widgetId)
     readonly property var info: WidgetStore.info(widget?.type ?? "")
     readonly property string lookKey: WidgetStore.look(widget)?.key ?? ""
-    readonly property bool editing: host.editing
+    readonly property bool editing: host.editing && !floating
     readonly property bool selected: editing && host.selected === widgetId
     readonly property int step: WidgetStore.step
 
-    // Saved in grid steps, and kept on screens smaller than the one they were arranged on.
-    readonly property int columnSpan: Math.min(widget?.w ?? 1, WidgetStore.columns)
-    readonly property int rowSpan: Math.min(widget?.h ?? 1, WidgetStore.rows)
-    readonly property int column: Math.max(0, Math.min(WidgetStore.columns - columnSpan, widget?.x ?? 0))
-    readonly property int row: Math.max(0, Math.min(WidgetStore.rows - rowSpan, widget?.y ?? 0))
+    // Drawn above the windows by MascotLayer. The frame under them is only used while editing.
+    property bool floating: false
+    readonly property var cells: WidgetStore.cells(widget)
+    readonly property int columnSpan: cells.w
+    readonly property int rowSpan: cells.h
+    readonly property int column: cells.x
+    readonly property int row: cells.y
     property bool dragging: false
     property int dragColumn: 0
     property int dragRow: 0
@@ -32,7 +35,8 @@ Item {
     Behavior on x { enabled: frame.editing; NumberAnimation { duration: Theme.time(90); easing.type: Easing.OutCubic } }
     Behavior on y { enabled: frame.editing; NumberAnimation { duration: Theme.time(90); easing.type: Easing.OutCubic } }
 
-    readonly property bool covered: !editing && host.covers(column * step + host.inset, row * step + host.inset, columnSpan * step, rowSpan * step)
+    readonly property bool overlapped: host.overlaps(widget)
+    readonly property bool covered: !floating && !editing && (WidgetStore.staysOnTop(widget) || overlapped && Settings.get("widgets.hideCovered") !== false)
     readonly property bool shown: opacity > 0
     readonly property alias hovered: hover.hovered
     readonly property bool wantsKeyboard: !editing && (content.item?.wantsKeyboard ?? false) && (hover.hovered || content.activeFocus)
@@ -47,22 +51,39 @@ Item {
         shape: frame.widget?.shape ?? "synced"
         strength: frame.widget?.opacity ?? Settings.part("widgets", "opacity") / 100
     }
-    Loader {
-        id: content
-        readonly property string shape: frame.widget?.shape ?? "synced"
-        readonly property real small: Math.min(parent.width, parent.height)
-        anchors {
-            fill: parent
-            topMargin: frame.host.inset + (shape === "bare" ? 0 : shape === "cookie" ? small * .13 : shape === "pill" ? Math.min(12, small * .12) : Math.min(16, small * .12))
-            bottomMargin: anchors.topMargin
-            leftMargin: frame.host.inset + (shape === "bare" ? 0 : shape === "cookie" ? small * .13 : shape === "pill" && parent.width > parent.height
-                             ? Math.min(34, small * .26) : Math.min(20, small * .12))
-            rightMargin: anchors.leftMargin
+    // The drop shadow follows the drawn text and pictures, not the widget's rectangle.
+    Item {
+        id: canvas
+        // Room for content that moves past the edge, which the layer would cut off.
+        readonly property int spill: Math.max(32, Math.ceil(Math.min(frame.width, frame.height) * .12))
+        anchors { fill: parent; margins: -spill }
+        layer.enabled: content.shape === "shadow"
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: "black"
+            shadowOpacity: frame.widget?.opacity ?? Settings.part("widgets", "opacity") / 100
+            shadowBlur: .5
+            shadowHorizontalOffset: 3
+            shadowVerticalOffset: 5
         }
-        // Covered widgets are unloaded, so they cost nothing.
-        active: frame.shown && !!frame.info
-        source: frame.info?.source ?? ""
-        onLoaded: item.frame = frame
+        Loader {
+            id: content
+            readonly property string shape: frame.widget?.shape ?? "synced"
+            readonly property bool boxless: shape === "bare" || shape === "shadow"
+            readonly property real small: Math.min(frame.width, frame.height)
+            anchors {
+                fill: parent
+                topMargin: canvas.spill + frame.host.inset + (boxless ? 0 : shape === "cookie" ? small * .13 : shape === "pill" ? Math.min(12, small * .12) : Math.min(16, small * .12))
+                bottomMargin: anchors.topMargin
+                leftMargin: canvas.spill + frame.host.inset + (boxless ? 0 : shape === "cookie" ? small * .13 : shape === "pill" && frame.width > frame.height
+                                 ? Math.min(34, small * .26) : Math.min(20, small * .12))
+                rightMargin: anchors.leftMargin
+            }
+            // Covered widgets are unloaded, so they cost nothing.
+            active: frame.shown && !!frame.info
+            source: frame.info?.source ?? ""
+            onLoaded: item.frame = frame
+        }
     }
 
     Rectangle {

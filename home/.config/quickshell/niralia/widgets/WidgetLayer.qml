@@ -14,7 +14,13 @@ PanelWindow {
     // Windows of the workspace on screen, as sent by niri.
     property var windows: []
     // Taken from outside: the surface's own screen changes whenever it is shown or hidden.
+    property var monitor: null
     property int outputWidth: 0
+    property int outputHeight: 0
+    property var workspace: null
+    property bool overview: false
+    // Without the bar. The surface has no size of its own until it is shown.
+    property real usableHeight: outputHeight
     property string mascotId: "cat"
     property string selected: ""
     signal done()
@@ -39,32 +45,46 @@ PanelWindow {
     // Widgets sit as far apart as windows do.
     readonly property int gap: Settings.shared("gaps")
     readonly property int inset: Math.round(gap / 2)
-    // Niri gives no positions for tiled windows, but columns that all fit start at the left edge.
-    readonly property var coveredAreas: {
-        if (raised || editing || Settings.get("widgets.hideCovered") === false)
-            return [];
-        const areas = [], columns = {};
-        for (const window of windows) {
-            const size = window.layout?.tile_size ?? [0, 0], tile = window.layout?.pos_in_scrolling_layout;
-            const position = window.layout?.tile_pos_in_workspace_view;
-            if (tile)
-                columns[tile[0]] = Math.max(columns[tile[0]] ?? 0, size[0]);
-            else if (position)
-                areas.push([position[0], position[1], size[0], size[1]]);
-        }
-        let x = gap;
-        const tiled = [];
-        for (const key of Object.keys(columns).map(Number).sort((a, b) => a - b)) {
-            tiled.push([x, 0, columns[key], 99999]);
-            x += columns[key] + gap;
-        }
-        // Columns that do not fit can be scrolled anywhere.
-        return areas.concat(x > outputWidth + 1 ? [[0, 0, 99999, 99999]] : tiled);
-    }
+    readonly property bool enabled: Settings.get("widgets.enabled") !== false
+    readonly property var coveredAreas: raised || editing ? [] : tracker.areas
     function covers(x: real, y: real, w: real, h: real): bool {
         return coveredAreas.some(area => area[0] < x + w - 6 && x + 6 < area[0] + area[2]
                                  && area[1] < y + h - 6 && y + 6 < area[1] + area[3]);
     }
+    function overlaps(widget: var): bool {
+        const cells = WidgetStore.cells(widget), step = WidgetStore.step;
+        return covers(cells.x * step + inset, cells.y * step + inset, cells.w * step, cells.h * step);
+    }
+    WindowTracker {
+        id: tracker
+        windows: surface.windows
+        workspace: surface.workspace
+        output: surface.monitor?.name ?? ""
+        width: surface.outputWidth
+        height: surface.usableHeight
+        top: Settings.get("bar.position") === "top" ? surface.outputHeight - surface.usableHeight : 0
+        gap: surface.gap
+        active: !surface.raised && !surface.editing && !surface.overview && surface.enabled && WidgetStore.widgets.some(widget =>
+            Settings.get("widgets.hideCovered") !== false && !WidgetStore.staysOnTop(widget) || widget.type === "mascot")
+    }
+
+    // Mascots. One that is on screen can say notifications, which are then not shown anywhere else.
+    readonly property var speaker: editing || !enabled ? null : WidgetStore.widgets.find(widget => widget.type === "mascot"
+        && WidgetStore.option(widget, "bubble") && (WidgetStore.staysOnTop(widget) || !overlaps(widget))) ?? null
+    Binding { target: Notifications; property: "spoken"; value: surface.speaker !== null }
+    // The mascot that was clicked.
+    property string telling: ""
+    readonly property var teller: editing || !enabled || !telling ? null : WidgetStore.find(telling)
+    function tell(id: string): void {
+        telling = WidgetStore.option(WidgetStore.find(id), "topic") === "none" ? "" : id;
+        told.restart();
+    }
+    Timer { id: told; interval: 6000; onTriggered: surface.telling = "" }
+    MascotLayer {
+        screen: surface.monitor
+        host: surface
+    }
+
     function select(id: string): void {
         selected = id;
         editor.item?.closeGallery();
@@ -89,7 +109,7 @@ PanelWindow {
         typing = keyboard;
     }
 
-    visible: editing || shownFrames > 0 && Settings.get("widgets.enabled") !== false
+    visible: editing || shownFrames > 0 && enabled
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Normal
     color: "transparent"
@@ -101,6 +121,7 @@ PanelWindow {
         // The first sizes arrive before the compositor has placed the surface.
         if (width < 400 || height < 300)
             return;
+        usableHeight = height;
         WidgetStore.columns = Math.floor((width - inset * 2) / WidgetStore.step);
         WidgetStore.rows = Math.floor((height - inset * 2) / WidgetStore.step);
     }
