@@ -13,7 +13,6 @@ QtObject {
     readonly property int panelRadius: radius("menus")
     readonly property string family: palette.font || "DotMatrix Mono Icons"
     readonly property string fontPack: palette.fontpack || ""
-    property var fontPacks: []
     property var palette: ({})
     readonly property bool motionPaused: Settings.get("wallpaper.paused") === true || Settings.get("wallpaper.pauseOnBattery") === true && UPower.onBattery
     readonly property color paper: palette.paper || "#141c24"
@@ -44,17 +43,6 @@ QtObject {
         path: theme.config + "/niralia/changed"
         watchChanges: true
         onFileChanged: { reload(); theme.refresh(); }
-    }
-
-    property FileView packFile: FileView {
-        id: packs
-        path: theme.config + "/niralia/fonts.json"
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: {
-            try { theme.fontPacks = JSON.parse(text()); }
-            catch (error) { console.warn("Niralia fonts:", error); }
-        }
     }
 
     property FileView sourceFile: FileView {

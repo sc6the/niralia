@@ -9,7 +9,7 @@ ColumnLayout {
     id: page
     readonly property var state: Settings.niri
     readonly property var overrides: state.overrides ?? ({})
-    readonly property var names: ({rounding: "Rounding", gaps: "Gaps", blur: "Blur", shadow: "Shadow", inactive: "Opacity of unfocused windows"})
+    readonly property var names: ({rounding: "Rounding", gaps: "Gaps", blur: "Blur", shadow: "Shadow", inactive: "Opacity of unfocused windows", cursorTheme: "Cursor", cursorSize: "Cursor size"})
     property string message: ""
     property bool asking: false
     spacing: 8
@@ -80,7 +80,7 @@ ColumnLayout {
         visible: Object.keys(page.overrides).length > 0
         color: Theme.ink
         text: "Followed from your niri files:  " + Object.entries(page.overrides).map(([key, value]) =>
-            page.names[key] + " " + (value === true ? "on" : value === false ? "off" : value + (key === "inactive" ? "%" : " px"))).join(",  ")
+            page.names[key] + " " + (value === true ? "on" : value === false ? "off" : typeof value === "string" ? value : value + (key === "inactive" ? "%" : " px"))).join(",  ")
     }
     Hint {
         visible: page.state.custom !== false && (page.state.changed ?? []).length > 0

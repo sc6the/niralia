@@ -21,6 +21,11 @@ animations {
     $animations
 }
 
+cursor {
+    xcursor-theme "$cursor_theme"
+    xcursor-size $cursor_size
+}
+
 window-rule {
     geometry-corner-radius $windows_rounding
     clip-to-geometry true

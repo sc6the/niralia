@@ -33,7 +33,8 @@ ShellRoot {
     readonly property color second: options.second || accent
     readonly property color danger: options.danger || "#f0a0a0"
     readonly property int radius: options.rounding ?? 8
-    readonly property string typeface: Qt.fontFamilies().includes(options.font) ? options.font
+    FontLoader { id: ownFont; source: root.options.fontFile ? "file://" + root.look + "/" + root.options.fontFile : "" }
+    readonly property string typeface: ownFont.status === FontLoader.Ready ? ownFont.name : Qt.fontFamilies().includes(options.font) ? options.font
         : Qt.fontFamilies().find(name => /Nerd Font Propo$/.test(name)) ?? "monospace"
 
     property string user: ""

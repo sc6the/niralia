@@ -122,7 +122,13 @@ def overrides(nodes):
     """Shared looks that these nodes set by themselves."""
     found = {}
     for name, _args, _props, children in nodes:
-        if name == "layout":
+        if name == "cursor":
+            for child, args, _p, _c in children:
+                if child == "xcursor-theme" and args:
+                    found["cursorTheme"] = args[0]
+                elif child == "xcursor-size" and args and number(args[0]) is not None:
+                    found["cursorSize"] = number(args[0])
+        elif name == "layout":
             for child, args, _p, inner in children:
                 if child == "gaps" and args and number(args[0]) is not None:
                     found["gaps"] = number(args[0])

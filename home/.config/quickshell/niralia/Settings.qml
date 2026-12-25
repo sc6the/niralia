@@ -149,7 +149,7 @@ Singleton {
     }
 
     // Terminals, launcher, lock screen, niri and the login screen read files, which are written again when these change.
-    readonly property string external: JSON.stringify([all.look, all.parts, all.windows, all.login, all.profile, all.bar.floating, niri.overrides])
+    readonly property string external: JSON.stringify([all.look, all.parts, all.cursor, all.windows, all.login, all.profile, all.bar.floating, niri.overrides])
     property string applied: ""
     onExternalChanged: if (applied && external !== applied) applying.restart()
     Timer {

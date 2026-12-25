@@ -19,9 +19,8 @@ MenuPopup {
     signal selectMascot(string name)
     property bool pinned: false
     property bool open: false
-    // The picker shown under the clock: "mascot", "font" or none. One value, so opening one closes the other.
-    property string picker: ""
-    readonly property var pickerOptions: picker === "font" ? Theme.fontPacks : picker === "mascot" ? mascotOptions : []
+    // The mascot picker under the clock.
+    property bool picking: false
 
     function dismiss(): void {
         pinned = false;
@@ -39,9 +38,8 @@ MenuPopup {
     }
 
     function closePicker(): void {
-        const button = picker === "font" ? fontButton : mascotButton;
-        picker = "";
-        if (pinned) button.forceActiveFocus();
+        picking = false;
+        if (pinned) mascotButton.forceActiveFocus();
     }
 
     readonly property bool requested: open && barMenu === ""
@@ -50,7 +48,7 @@ MenuPopup {
     panelHeight: dockContents.implicitHeight + 32
     WlrLayershell.namespace: "niralia-dock"
     WlrLayershell.keyboardFocus: pinned && requested ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    onVisibleChanged: if (!visible) picker = ""
+    onVisibleChanged: if (!visible) picking = false
 
     HoverHandler { id: dockHover }
     Timer {
@@ -62,7 +60,7 @@ MenuPopup {
     Item {
         anchors.fill: parent
         Keys.onEscapePressed: {
-            if (dock.picker) {
+            if (dock.picking) {
                 dock.closePicker();
             } else if (dock.pinned) {
                 dock.toggle();
@@ -131,53 +129,41 @@ MenuPopup {
                         }
                     }
                     NiraliaButton {
-                        id: fontButton
-                        text: "Aa"
-                        hint: Accessible.name
-                        selected: dock.picker === "font"
-                        Accessible.name: "Choose font"
-                        onClicked: dock.picker = selected ? "" : "font"
-                    }
-                    NiraliaButton {
                         id: mascotButton
                         text: "󰄛"
                         hint: Accessible.name
-                        selected: dock.picker === "mascot"
+                        selected: dock.picking
                         Accessible.name: "Choose dock mascot"
-                        onClicked: dock.picker = selected ? "" : "mascot"
+                        onClicked: dock.picking = !selected
                     }
                 }
             }
 
             GridLayout {
                 Layout.fillWidth: true
-                visible: dock.picker !== ""
+                visible: dock.picking
                 enabled: visible
                 columns: dock.width < 550 ? 2 : 4
                 uniformCellWidths: true
                 columnSpacing: 7
                 rowSpacing: 5
                 // Resize the dock surface once per toggle. Fade only the picker.
-                opacity: dock.picker ? 1 : 0
+                opacity: dock.picking ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.time(100); easing.type: Easing.OutQuad } }
 
                 Repeater {
-                    model: dock.pickerOptions
+                    model: dock.picking ? dock.mascotOptions : []
                     NiraliaButton {
                         id: choice
                         required property var modelData
                         Layout.fillWidth: true
                         implicitHeight: 62
                         text: modelData.name
-                        // Fonts have no face to draw.
-                        readonly property bool isFont: !modelData.rest
-                        readonly property string key: isFont ? modelData.name : modelData.key
-                        selected: (isFont ? Theme.fontPack : dock.selectedMascot) === key
+                        selected: dock.selectedMascot === modelData.key
                         Accessible.checkable: true
                         Accessible.checked: choice.selected
                         onClicked: {
-                            if (isFont) Quickshell.execDetached([Theme.cli, "font", key]);
-                            else dock.selectMascot(key);
+                            dock.selectMascot(modelData.key);
                             dock.closePicker();
                         }
                         contentItem: ColumnLayout {
@@ -187,10 +173,8 @@ MenuPopup {
                                 Layout.preferredHeight: 28
                                 horizontalAlignment: Text.AlignHCenter
                                 lineHeight: 0.8
-                                text: choice.isFont ? "Aa"
-                                      : (choice.modelData.ears ? choice.modelData.ears + "\n" : "") + choice.modelData.rest
-                                font.family: choice.isFont ? choice.modelData.ui : Theme.family
-                                font.pixelSize: choice.isFont ? 22 : 16
+                                text: (choice.modelData.ears ? choice.modelData.ears + "\n" : "") + choice.modelData.rest
+                                font.pixelSize: 16
                                 color: choice.selected ? Theme.accent : Theme.ink
                             }
                             NiraliaText {

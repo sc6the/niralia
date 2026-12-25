@@ -39,7 +39,7 @@ required|xdg-desktop-portal-gnome|/usr/lib/xdg-desktop-portal-gnome|Screen shari
 required|xdg-desktop-portal-gtk|/usr/lib/xdg-desktop-portal-gtk|File dialogs
 required|adw-gtk-theme|/usr/share/themes/adw-gtk3-dark/index.theme|Look of GTK apps
 required|adwaita-icon-theme|/usr/share/icons/Adwaita/index.theme|Icons
-required|capitaine-cursors|/usr/share/icons/capitaine-cursors/index.theme|Pointer
+required|ttf-jetbrains-mono-nerd|font:JetBrainsMono Nerd Font|Font
 required|ttf-firacode-nerd|font:FiraCode Nerd Font|Symbols
 required|noto-fonts|font:Noto Sans|Text in other scripts
 optional|nirimod-git|nirimod|Window for niri settings
@@ -52,7 +52,6 @@ optional|power-profiles-daemon|powerprofilesctl|Power profiles
 optional|bluez|bluetoothd|Bluetooth
 optional|mpv|mpv|Plays audio files from the dock
 optional|noto-fonts-cjk|font:Noto Sans CJK JP|Chinese, Japanese and Korean text
-optional|ttf-jetbrains-mono-nerd|font:JetBrainsMono Nerd Font|Font pack
 optional|ttf-space-mono-nerd|font:SpaceMono Nerd Font|Font pack
 optional|ttf-victor-mono-nerd|font:VictorMono Nerd Font|Font pack
 optional|ttf-fantasque-nerd|font:FantasqueSansM Nerd Font|Font pack

@@ -5,6 +5,9 @@ Toggle 1.0 Toggle.qml
 Picker 1.0 Picker.qml
 Choices 1.0 Choices.qml
 ProfilePage 1.0 ProfilePage.qml
+SampleTile 1.0 SampleTile.qml
+MascotPage 1.0 MascotPage.qml
+CursorPage 1.0 CursorPage.qml
 FontPage 1.0 FontPage.qml
 ShortcutsPage 1.0 ShortcutsPage.qml
 MutedApps 1.0 MutedApps.qml

@@ -1,5 +1,6 @@
 {
   "look": {"rounding": 8, "gaps": 12, "opacity": 85, "blur": true, "shadow": true, "animations": 100},
+  "cursor": {"theme": "Bibata-Modern-Classic", "size": 20},
   "parts": {
     "windows": {"follow": true}, "bar": {"follow": true}, "menus": {"follow": true},
     "widgets": {"follow": true}, "notifications": {"follow": true}, "launcher": {"follow": true},
@@ -10,7 +11,7 @@
     "hover": true, "clock24": true, "seconds": false, "date": true, "titleWidth": 600,
     "left": ["power", "network", "workspaces", "title"],
     "center": ["dock"],
-    "right": ["memory", "volume", "battery", "tray", "notifications"]
+    "right": ["volume", "battery", "tray", "settings"]
   },
   "dock": {
     "media": true,

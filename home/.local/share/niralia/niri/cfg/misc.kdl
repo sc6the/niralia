@@ -10,11 +10,6 @@
         XDG_SESSION_TYPE "wayland"
 }
 
-    cursor {
-        xcursor-theme "capitaine-cursors"
-        xcursor-size 32
-}
-
     blur {
         passes 3
         offset 2.2

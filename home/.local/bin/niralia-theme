@@ -154,10 +154,18 @@ def sync_greeter():
             ffmpeg("-i", str(face), "-vf", "scale=512:512:force_original_aspect_ratio=increase,crop=512:512",
                    "-frames:v", "1", "-q:v", "3", "-update", "1", str(portrait))
             portrait.chmod(0o640)
+        # The login screen cannot read fonts in a home folder.
+        family = state.get("font", "")
+        font = subprocess.run(("fc-match", "--format", "%{file}", family), capture_output=True, text=True).stdout
+        letters = ""
+        if family and font and Path(font).resolve().is_relative_to(HOME.resolve()):
+            letters = "font" + Path(font).suffix.lower()
+            shutil.copyfile(font, snapshot / letters)
+            (snapshot / letters).chmod(0o640)
         details = snapshot / "greeter.json"
         details.write_text(json.dumps({**{role: state[role] for role in GREETER_COLORS}, **options["login"],
                                        "rounding": look["login_rounding"], "opacity": float(look["login_opacity"]),
-                                       "font": state.get("font", ""), "mascotId": selected_mascot(),
+                                       "font": family, "fontFile": letters, "mascotId": selected_mascot(),
                                        "user": getpass.getuser(), "name": options["profile"]["name"]}))
         image.chmod(0o640)
         details.chmod(0o640)
@@ -178,6 +186,10 @@ def sync_greeter():
 def font_pack(name=None):
     """Look up a font pack by name, or the saved one. The first pack is the default."""
     packs = json.loads((ROOT / "fonts.json").read_text())
+    try:
+        packs += json.loads((ROOT / "fonts-added.json").read_text())
+    except (OSError, ValueError):
+        pass
     if name is not None:
         pack = next((pack for pack in packs if pack["name"].lower() == name.lower()), None)
         if pack is None:
@@ -238,12 +250,31 @@ def look_values():
         values["bar_rounding"] = 0
     pace = options["look"]["animations"]
     values["animations"] = f"slowdown {pace / 100:.2f}" if pace > 0 else "off"
+    chosen = options["cursor"]
+    values["cursor_theme"] = re.sub(r'[\x00-\x1f"\\]', "", str(chosen["theme"]))
+    values["cursor_size"] = min(256, max(8, int(chosen["size"])))
     values["inactive_rule"] = ""
     if options["windows"]["fadeInactive"] and "inactive" not in overrides:
         # is-active, not is-focused, so opening the launcher or a menu does not fade every window.
         values["inactive_rule"] = ("window-rule {\n    match is-active=false\n    opacity "
                                    f"{options['windows']['inactiveOpacity'] / 100:.2f}\n}}")
     return values
+
+
+def cursor():
+    """The pointer theme and size in use. Values in the user's own niri files win."""
+    chosen = settings()["cursor"]
+    found = load_json(ROOT / "niri-state.json").get("overrides", {})
+    theme, size = str(found.get("cursorTheme", chosen["theme"])), int(found.get("cursorSize", chosen["size"]))
+    return re.sub(r'[\x00-\x1f"\\]', "", theme), min(256, max(8, size))
+
+
+def sync_cursor():
+    """GTK apps read the pointer from the desktop settings, all others get it from niri."""
+    theme, size = cursor()
+    for key, value in (("cursor-theme", theme), ("cursor-size", str(size))):
+        subprocess.run(("gsettings", "set", "org.gnome.desktop.interface", key, value),
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def select_font(name):
@@ -345,6 +376,8 @@ def finish(*, reload, apps=True):
     old = sorted(ROOT.glob("palette-*"), key=lambda item: item.stat().st_mtime, reverse=True)
     for directory in old[4:]:
         shutil.rmtree(directory)
+    if shutil.which("gsettings"):
+        sync_cursor()
     if reload:
         for tool in (("niri", "msg", "action", "load-config-file"),
                      ("quickshell", "ipc", "-c", "niralia", "call", "niralia", "refresh"),

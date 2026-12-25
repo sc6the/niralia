@@ -5,19 +5,34 @@ A desktop shell for [niri](https://github.com/YaLTeR/niri), made with
 wallpapers, settings and a login screen that share one look, with colors taken
 from your wallpaper.
 
-![The desktop with widgets and the bar](screenshots/desktop.png)
+![The desktop with widgets and the bar](screenshots/desktop.jpg)
 
 | Dock | Settings |
 | --- | --- |
-| ![Command dock above the bar](screenshots/dock.png) | ![Appearance settings](screenshots/settings.png) |
+| ![Command dock above the bar](screenshots/dock.jpg) | ![Appearance settings](screenshots/settings.jpg) |
 
 | Moving parts of the bar | Login screen |
 | --- | --- |
-| ![Bar layout editing](screenshots/edit-bar.png) | ![Login screen](screenshots/login.png) |
+| ![Bar layout editing](screenshots/edit-bar.jpg) | ![Login screen](screenshots/login.jpg) |
 
-The same shell with another wallpaper, font and bar layout:
+### Wallpapers
 
-![Niralia in blue and red, set up with a personal wallpaper](screenshots/personal.png)
+All colors come from the wallpaper, still or animated.
+
+| [Columbina: Moonlit Requiem](https://motionbgs.com/columbina-moonlit-requiem) | [Winter Loneliness](https://motionbgs.com/winter-loneliness) |
+| --- | --- |
+| ![Niralia with Columbina: Moonlit Requiem](screenshots/columbina-moonlit-requiem.jpg) | ![Niralia with Winter Loneliness](screenshots/winter-loneliness.jpg) |
+
+| [Lan Yan](https://motionbgs.com/lan-yan-genshin-impact) | [Skirk's Astral Dance](https://motionbgs.com/skirks-astral-dance) |
+| --- | --- |
+| ![Niralia with Lan Yan](screenshots/lan-yan-genshin-impact.jpg) | ![Niralia with Skirk's Astral Dance](screenshots/skirks-astral-dance.jpg) |
+
+| [Nahida Forest Daydream](https://motionbgs.com/nahida-gi) | [Hanzo Underwater](https://motionbgs.com/hanzo-underwater) |
+| --- | --- |
+| ![Niralia with Nahida Forest Daydream](screenshots/nahida-gi.jpg) | ![Niralia with Hanzo Underwater](screenshots/hanzo-underwater.jpg) |
+
+The default is [Columbina Wings of Judgment](https://motionbgs.com/gi-columbina). All of them are from Motion
+Backgrounds and belong to their artists. The files are not part of this repository.
 
 ## Install
 
@@ -42,6 +57,9 @@ missing and installs only those. One of them can come from the AUR. If neither
 | `--yes` | Do not ask |
 | `--no-packages` | Do not install programs |
 
+The first installation downloads the default wallpaper (23 MB) from Motion Backgrounds.
+Without a connection, a still picture that comes with Niralia is used.
+
 Files that are replaced, including your niri configuration, are kept in
 `~/.local/state/niralia/backups`. Copy monitor and keyboard settings from there
 to `~/.config/niri/cfg`.
@@ -61,6 +79,15 @@ own values.
 
 The file is `~/.config/niralia/settings.json`. It holds only what you changed.
 About has buttons to export, import and reset it.
+
+### Font and cursor
+
+Pick a font, or install others from font files, archives or the ones already on your
+computer. The missing fonts of the built-in list can be installed with one click.
+
+Eight cursor themes are included: Bibata Modern Classic and Ice, Breeze, BreezeX Rosé
+Pine, Capitaine, Catppuccin Mocha Lavender, Nordzy and Phinger. Import others as an
+archive or folder, and set the size there too. Cursor values in your niri files win.
 
 ### Bar
 
@@ -105,7 +132,7 @@ changes off and on again, and goes back to the shell's defaults.
 The gallery shows pictures and videos from `~/Pictures/Wallpapers`, and can search
 [Wallhaven](https://wallhaven.cc). `niralia-theme apply FILE` sets one from a script.
 
-![Wallpaper gallery](screenshots/wallpapers.png)
+![Wallpaper gallery](screenshots/wallpapers.jpg)
 
 ## Login screen
 
@@ -130,7 +157,8 @@ which keys were pressed. It runs as an unprivileged user without network access.
 
 ## Privacy
 
-There is no account and no telemetry. Three features use the internet:
+There is no account and no telemetry. The installer downloads programs and the
+default wallpaper. After that, three features use the internet:
 
 - The lyrics widget, which is on the desktop by default, sends the title and artist
   of the playing song to [LRCLIB](https://lrclib.net). Remove the widget to stop it.
@@ -144,4 +172,9 @@ There is no account and no telemetry. Three features use the internet:
   SIL Open Font License (`home/.local/share/fonts/DotMatrixIcons/OFL.txt`)
 - [Material Design Icons](https://pictogrammers.com/library/mdi/) in the session menu,
   under the license next to them
+- Eight cursor themes under their own licenses, with sources listed in
+  `home/.local/share/niralia/cursors/README.md`
+- [Simple Icons](https://simpleicons.org) (CC0) and Material Design Icons in the app
+  launcher, with their licenses in `home/.local/share/niralia/icons/RofiWhite.tar.xz`.
+  Brand logos belong to their owners.
 - Mascot faces are kaomoji

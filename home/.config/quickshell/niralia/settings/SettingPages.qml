@@ -69,8 +69,15 @@ QtObject {
             {type: "slider", path: "windows.inactiveOpacity", name: "Opacity when unfocused", from: 30, to: 100, unit: "%", when: () => Settings.get("windows.fadeInactive"),
              enabled: () => Settings.niri.overrides?.inactive === undefined,
              hint: () => Settings.niri.overrides?.inactive === undefined ? "" : "Set to " + Settings.niri.overrides.inactive + "% in your niri files. See the niri page."},
-            {type: "section", name: "Font and mascot"},
-            {type: "page", name: "Font and mascot", component: fontPage}
+            {type: "section", name: "Mascot"},
+            {type: "page", name: "Mascot", component: mascotPage}
+        ]},
+        {key: "font", name: "Font and cursor", icon: "󰛖", rows: [
+            {type: "section", name: "Font"},
+            {type: "page", name: "Font", words: "typeface letters install import", component: fontPage},
+            {type: "section", name: "Cursor"},
+            Object.assign({path: "cursor.size", type: "slider", name: "Cursor size", words: "pointer mouse", from: 16, to: 96, step: 4, unit: " px"}, followed("cursorSize", "")),
+            {type: "page", name: "Cursor", words: "pointer mouse theme import", component: cursorPage}
         ]},
         {key: "wallpaper", name: "Wallpaper", icon: "󰸉", rows: [
             {type: "button", name: "Wallpaper", hint: "The colours of the whole desktop come from it", label: "Open gallery", run: () => Settings.run("niralia wallpapers")},
@@ -138,7 +145,9 @@ QtObject {
     ]
 
     readonly property Component profile: Component { ProfilePage { shell: pages.shell } }
-    readonly property Component fontPage: Component { FontPage { shell: pages.shell } }
+    readonly property Component fontPage: Component { FontPage {} }
+    readonly property Component mascotPage: Component { MascotPage { shell: pages.shell } }
+    readonly property Component cursorPage: Component { CursorPage {} }
     readonly property Component shortcuts: Component { ShortcutsPage {} }
     readonly property Component muted: Component { MutedApps {} }
     readonly property Component sound: Component { SoundPage {} }

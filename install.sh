@@ -55,6 +55,7 @@ if $packages; then
     "$doctor" --install --dry-run $($optional && echo --optional) | sed '/^Would run/d; s/^/  /'
 fi
 echo "  Copy the shell to ~/.config and ~/.local, including a niri configuration."
+[ -L "$home/.config/niralia/current" ] || echo "  Download the default wallpaper from motionbgs.com (23 MB)."
 echo "  Files that are replaced are kept in ~/.local/state/niralia/backups."
 ! $typing || echo "  Set up the key press counter as a system service."
 ! $login || echo "  Replace the login screen with greetd. The current one stays installed as a fallback."
@@ -149,8 +150,57 @@ if $dry; then echo "This was a dry run. Nothing was changed."; exit; fi
 
 export PATH="$home/.local/bin:$PATH"
 if command -v fc-cache > /dev/null; then fc-cache "$home/.local/share/fonts" || true; fi
+# GTK reads these from the desktop settings under Wayland. The old values are kept for uninstall.sh.
+if command -v gsettings > /dev/null; then
+    while read -r key value; do
+        old=$(gsettings get org.gnome.desktop.interface "$key" 2> /dev/null) || continue
+        grep -q "^$key " "$state/gsettings" 2> /dev/null || printf '%s %s\n' "$key" "$old" >> "$state/gsettings"
+        # The pointer comes from the settings of the shell, so it is only noted here.
+        [ -n "$value" ] || continue
+        gsettings set org.gnome.desktop.interface "$key" "$value" 2> /dev/null || true
+    done <<'KEYS'
+color-scheme prefer-dark
+gtk-theme adw-gtk3-dark
+icon-theme Niralia
+cursor-theme
+cursor-size
+KEYS
+fi
+
+# Unpack the pointer theme that is chosen in the settings.
+pointer=$(python3 -I - "$home/.config/quickshell/niralia/defaults.json" "$home/.config/niralia/settings.json" <<'PY'
+import json, sys
+name = ""
+for path in sys.argv[1:]:
+    try:
+        name = json.load(open(path))["cursor"]["theme"]
+    except (KeyError, OSError, TypeError, ValueError):
+        pass
+print(name)
+PY
+)
+niralia-cursor install "$pointer" || true
+# White icons for the app launcher.
+if [ ! -d "$home/.local/share/icons/RofiWhite" ]; then
+    bsdtar -xf "$home/.local/share/niralia/icons/RofiWhite.tar.xz" -C "$home/.local/share/icons"
+fi
+# The default wallpaper is not part of Niralia, so it comes from its own page:
+# https://motionbgs.com/gi-columbina
+wallpaper="$home/.config/niralia/wallpapers/Columbina Wings of Judgment.mp4"
+if [ ! -L "$home/.config/niralia/current" ] && [ ! -e "$wallpaper" ]; then
+    echo "Downloading the wallpaper…"
+    if curl -fsSL --connect-timeout 10 --max-time 300 -o "$wallpaper.part" https://motionbgs.com/dl/4k/9166 &&
+       echo "868f5fad5a9bc7fc82d416cfc07d090260827244f4629ff6fa21de234b33eea8  $wallpaper.part" | sha256sum --check --status; then
+        mv -f -- "$wallpaper.part" "$wallpaper"
+    else
+        rm -f -- "$wallpaper.part"
+        echo "The animated wallpaper could not be downloaded, so a still one is used."
+    fi
+fi
 if [ -L "$home/.config/niralia/current" ]; then
     niralia-theme refresh || niralia-theme init
+elif [ -f "$wallpaper" ]; then
+    niralia-theme apply "$wallpaper" || niralia-theme init
 else
     niralia-theme init
 fi
@@ -159,20 +209,6 @@ if ! niri validate -c "$home/.config/niri/config.kdl" > "$state/niri-check" 2>&1
     cat "$state/niri-check" >&2
     echo "niri does not accept the configuration. Your previous files are in $state/backups." >&2
     exit 1
-fi
-
-# GTK reads these from the desktop settings under Wayland. The old values are kept for uninstall.sh.
-if command -v gsettings > /dev/null; then
-    while read -r key value; do
-        old=$(gsettings get org.gnome.desktop.interface "$key" 2> /dev/null) || continue
-        grep -q "^$key " "$state/gsettings" 2> /dev/null || printf '%s %s\n' "$key" "$old" >> "$state/gsettings"
-        gsettings set org.gnome.desktop.interface "$key" "$value" 2> /dev/null || true
-    done <<'KEYS'
-color-scheme prefer-dark
-gtk-theme adw-gtk3-dark
-icon-theme Niralia
-cursor-theme capitaine-cursors
-KEYS
 fi
 
 system=()

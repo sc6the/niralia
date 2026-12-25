@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""List, unpack, import and remove pointer themes.
+
+list            Print every theme as JSON, with a preview picture
+install THEME   Unpack one of the themes that come with Niralia, if it is not there yet
+import FILE     Add the themes in an archive or folder, and print their names as JSON
+remove THEME    Delete a theme that was added with import
+
+The theme and size in use are in the settings, under "cursor".
+"""
+from concurrent.futures import ThreadPoolExecutor
+import configparser
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+
+HOME = Path.home()
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+BUNDLED = DATA / "niralia/cursors"
+MINE = DATA / "icons"
+FOLDERS = (MINE, HOME / ".icons", Path("/usr/local/share/icons"), Path("/usr/share/icons"))
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "niralia/cursors"
+MARK = ".niralia-imported"
+LIMIT = 1 << 30
+# The same pointers under their old and new names.
+SAMPLES = (("default", "left_ptr"), ("pointer", "hand2", "hand1"), ("text", "xterm"))
+CELL = 56
+
+
+def is_theme(folder):
+    return any((folder / "cursors" / name).is_file() for name in SAMPLES[0])
+
+
+def title(folder):
+    entry = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        entry.read(folder / "index.theme", encoding="utf-8")
+        name = entry["Icon Theme"].get("Name", "").strip()
+    except (configparser.Error, KeyError, OSError, UnicodeError):
+        name = ""
+    return re.sub(r"(?<=\S)[-_](?=\S)", " ", name or folder.name)
+
+
+def images(path):
+    """The first frame of every size in an Xcursor file: {size: (width, height, pixels)}."""
+    data = path.read_bytes()
+    if data[:4] != b"Xcur":
+        return {}
+    header, _version, count = struct.unpack_from("<III", data, 4)
+    found = {}
+    for index in range(min(count, 4096)):
+        kind, size, start = struct.unpack_from("<III", data, header + 12 * index)
+        if kind != 0xFFFD0002 or size in found:
+            continue
+        head, _kind, _size, _version, width, height = struct.unpack_from("<IIIIII", data, start)
+        pixels = data[start + head:start + head + 4 * width * height]
+        if 0 < width <= 512 and 0 < height <= 512 and len(pixels) == 4 * width * height:
+            found[size] = (width, height, pixels)
+    return found
+
+
+def draw(folder, target):
+    """Write a picture with the sample pointers in a row, and return the sizes of the theme."""
+    width = CELL * len(SAMPLES)
+    canvas = bytearray(4 * width * CELL)
+    sizes = []
+    for column, names in enumerate(SAMPLES):
+        path = next((folder / "cursors" / name for name in names if (folder / "cursors" / name).is_file()), None)
+        frames = images(path) if path else {}
+        sizes = sizes or sorted(frames)
+        fitting = [size for size, frame in frames.items() if frame[0] <= CELL and frame[1] <= CELL]
+        if not fitting:
+            continue
+        across, down, pixels = frames[min(fitting, key=lambda size: abs(size - 36))]
+        # Some themes leave a wide margin, so the visible part is what gets centered.
+        solid = [(i % across, i // across) for i in range(across * down) if pixels[4 * i + 3]]
+        if not solid:
+            continue
+        left, right = min(x for x, _ in solid), max(x for x, _ in solid)
+        top, bottom = min(y for _, y in solid), max(y for _, y in solid)
+        shift_x = CELL * column + (CELL - (right - left + 1)) // 2 - left
+        shift_y = (CELL - (bottom - top + 1)) // 2 - top
+        for x, y in solid:
+            blue, green, red, alpha = pixels[4 * (y * across + x):4 * (y * across + x) + 4]
+            at = 4 * ((y + shift_y) * width + x + shift_x)
+            # Xcursor colors are already multiplied by their opacity, PNG colors are not.
+            canvas[at:at + 4] = bytes(min(255, part * 255 // alpha) for part in (red, green, blue)) + bytes([alpha])
+    rows = b"".join(b"\0" + canvas[4 * width * y:4 * width * (y + 1)] for y in range(CELL))
+
+    def chunk(kind, content):
+        return struct.pack(">I", len(content)) + kind + content + struct.pack(">I", zlib.crc32(kind + content))
+    target.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, CELL, 8, 6, 0, 0, 0))
+                       + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    return sizes
+
+
+def unpack(archive, folder):
+    """Unpack with bsdtar, which refuses paths and links that lead out of the folder."""
+    done = subprocess.run(["bsdtar", "-xf", str(archive), "-C", str(folder), "--no-same-owner"],
+                          capture_output=True, text=True)
+    if done.returncode:
+        raise ValueError("This file cannot be unpacked.")
+
+
+def describe(name, folder, archive=None):
+    """A list entry. The slow part, the preview, is kept until the theme changes."""
+    source = archive or folder / "cursors"
+    stamp = f"{source.stat().st_mtime_ns:x}"
+    CACHE.mkdir(parents=True, exist_ok=True)
+    note = CACHE / f"{name}-{stamp}.json"
+    picture = note.with_suffix(".png")
+    try:
+        entry = json.loads(note.read_text())
+        if not picture.is_file():
+            raise ValueError
+    except (OSError, ValueError):
+        with tempfile.TemporaryDirectory(prefix="niralia-cursor-") as scratch:
+            if archive:
+                unpack(archive, Path(scratch))
+                folder = Path(scratch) / name
+            entry = {"name": title(folder), "sizes": draw(folder, picture)}
+        note.write_text(json.dumps(entry))
+    return {"theme": name, **entry, "preview": picture.as_uri()}
+
+
+def find(name):
+    return next((folder / name for folder in FOLDERS if is_theme(folder / name)), None)
+
+
+def themes():
+    jobs = {}
+    for folder in FOLDERS:
+        for path in sorted(folder.iterdir()) if folder.is_dir() else ():
+            if path.name not in jobs and path.name != "default" and is_theme(path):
+                jobs[path.name] = (path.name, path)
+    shipped = {path.name.removesuffix(".tar.xz"): path for path in sorted(BUNDLED.glob("*.tar.xz"))}
+    for name, archive in shipped.items():
+        jobs.setdefault(name, (name, None, archive))
+
+    def entry(job):
+        try:
+            return {**describe(*job), "bundled": job[0] in shipped,
+                    "removable": job[1] is not None and (job[1] / MARK).is_file()}
+        except (OSError, ValueError, struct.error):
+            return None
+    with ThreadPoolExecutor(4) as pool:
+        found = [item for item in pool.map(entry, jobs.values()) if item]
+    return sorted(found, key=lambda item: (not item["bundled"], item["name"].casefold()))
+
+
+def place(folder, name, mark=False):
+    """Move an unpacked theme to its place in one step."""
+    MINE.mkdir(parents=True, exist_ok=True)
+    if mark:
+        (folder / MARK).touch()
+    target = MINE / name
+    if target.exists():
+        if not (target / MARK).is_file():
+            raise ValueError(f"A theme called {name} is already installed.")
+        shutil.rmtree(target)
+    shutil.move(folder, target)
+
+
+def install(name):
+    if find(name):
+        return
+    archive = BUNDLED / f"{name}.tar.xz"
+    if "/" in name or not archive.is_file():
+        raise ValueError(f"Unknown pointer theme: {name}")
+    MINE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".niralia-", dir=MINE) as scratch:
+        unpack(archive, Path(scratch))
+        place(Path(scratch) / name, name)
+
+
+def bring(source):
+    source = source.expanduser().resolve(strict=True)
+    MINE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".niralia-", dir=MINE) as scratch:
+        scratch = Path(scratch)
+        if source.is_dir():
+            # Only a theme or a folder of themes, never a whole home folder.
+            picked = [source] if is_theme(source) else [path for path in source.iterdir() if is_theme(path)]
+            for path in picked:
+                shutil.copytree(path, scratch / path.name, symlinks=True)
+        else:
+            unpack(source, scratch)
+        size = sum(path.lstat().st_size for path in scratch.rglob("*") if path.is_file())
+        if size > LIMIT:
+            raise ValueError("This is too large for a pointer theme.")
+        found = [path.parent for path in scratch.rglob("cursors") if path.is_dir() and is_theme(path.parent)]
+        if not found:
+            raise ValueError("There is no pointer theme for Linux in this file. It needs a folder called cursors.")
+        names = []
+        for folder in found:
+            # Files directly in the archive, without a folder around them.
+            name = folder.name if folder != scratch else source.name.split(".")[0]
+            if not name or name.startswith((".", "-")) or any(ord(sign) < 32 or sign in '"\\' for sign in name):
+                raise ValueError("The name of this theme cannot be used.")
+            for link in folder.rglob("*"):
+                if link.is_symlink() and not link.resolve().is_relative_to(folder.resolve()):
+                    link.unlink()
+            if folder == scratch:
+                inner = scratch / ".theme"
+                inner.mkdir()
+                for item in list(scratch.iterdir()):
+                    if item != inner:
+                        item.rename(inner / item.name)
+                folder = inner
+            if not is_theme(folder):
+                raise ValueError("This pointer theme is incomplete.")
+            place(folder, name, mark=True)
+            names.append(name)
+    return names
+
+
+def main():
+    action = sys.argv[1] if len(sys.argv) > 1 else ""
+    if action == "list":
+        print(json.dumps(themes()))
+    elif action == "install" and len(sys.argv) == 3:
+        install(sys.argv[2])
+    elif action == "import" and len(sys.argv) == 3:
+        print(json.dumps(bring(Path(sys.argv[2]))))
+    elif action == "remove" and len(sys.argv) == 3:
+        target = MINE / sys.argv[2]
+        if target.parent != MINE or not (target / MARK).is_file():
+            raise ValueError("Only imported themes can be removed here.")
+        shutil.rmtree(target)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))
