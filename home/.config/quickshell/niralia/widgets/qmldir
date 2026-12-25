@@ -1,0 +1,12 @@
+singleton WidgetStore 1.0 WidgetStore.qml
+singleton WidgetStats 1.0 WidgetStats.qml
+singleton WidgetWeather 1.0 WidgetWeather.qml
+singleton WidgetLyrics 1.0 WidgetLyrics.qml
+singleton WidgetPlayer 1.0 WidgetPlayer.qml
+WidgetLayer 1.0 WidgetLayer.qml
+WidgetFrame 1.0 WidgetFrame.qml
+WidgetCard 1.0 WidgetCard.qml
+WidgetBody 1.0 WidgetBody.qml
+WidgetEditor 1.0 WidgetEditor.qml
+WidgetField 1.0 WidgetField.qml
+WidgetRing 1.0 WidgetRing.qml

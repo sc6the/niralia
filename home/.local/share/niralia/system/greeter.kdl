@@ -1,0 +1,17 @@
+// The niri session that shows only the login screen. Nothing else can be started from it.
+spawn-sh-at-startup "quickshell -p /usr/local/share/niralia/greeter/shell.qml; niri msg action quit --skip-confirmation"
+prefer-no-csd
+hotkey-overlay { skip-at-startup; }
+layout { background-color "#141c24"; }
+animations { off; }
+screenshot-path null
+gestures { hot-corners { off; }; }
+input {
+    // The keyboard layout comes from the system. See "localectl status".
+    keyboard { numlock; }
+    touchpad { tap; natural-scroll; }
+}
+binds {
+    XF86MonBrightnessUp { spawn "brightnessctl" "set" "5%+"; }
+    XF86MonBrightnessDown { spawn "brightnessctl" "set" "5%-"; }
+}

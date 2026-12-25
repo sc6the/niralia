@@ -1,0 +1,21 @@
+@import url("../niralia/current/gtk.css");
+@import url("thunar-niralia.css");
+
+window.csd, window.csd decoration, headerbar { border-radius: 8px; }
+button, entry, scrollbar slider, menu, popover.background { border-radius: 6px; }
+
+window.background, .view, textview text { background-color: @niralia_canvas; color: @niralia_text; }
+headerbar, menubar, menu, popover.background, statusbar {
+    background-image: none;
+    background-color: @niralia_panel;
+    color: @niralia_text;
+}
+.view:selected, menuitem:hover {
+    background-color: alpha(black, 0.24);
+    color: @accent_color;
+}
+textview text selection {
+    background-color: @niralia_selection;
+    color: @niralia_text;
+}
+scrollbar slider { background-color: @niralia_line; min-width: 6px; min-height: 6px; }

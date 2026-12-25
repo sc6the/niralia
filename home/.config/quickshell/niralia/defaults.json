@@ -1,0 +1,41 @@
+{
+  "look": {"rounding": 8, "gaps": 12, "opacity": 85, "blur": true, "shadow": true, "animations": 100},
+  "parts": {
+    "windows": {"follow": true}, "bar": {"follow": true}, "menus": {"follow": true},
+    "widgets": {"follow": true}, "notifications": {"follow": true}, "launcher": {"follow": true},
+    "power": {"follow": true}, "lock": {"follow": true}, "login": {"follow": true}
+  },
+  "bar": {
+    "position": "bottom", "height": 40, "floating": true, "margin": 10, "distance": 6,
+    "hover": true, "clock24": true, "seconds": false, "date": true, "titleWidth": 600,
+    "left": ["power", "network", "workspaces", "title"],
+    "center": ["dock"],
+    "right": ["memory", "volume", "battery", "tray", "notifications"]
+  },
+  "dock": {
+    "media": true,
+    "shortcuts": [
+      {"icon": "󰉋", "name": "Files", "command": "niralia open files"},
+      {"icon": "󰖲", "name": "Windows", "command": "rofi -show window"},
+      {"icon": "󰸉", "name": "Wallpapers", "command": "niralia wallpapers"},
+      {"icon": "󰕾", "name": "Controls", "command": "niralia controls"},
+      {"icon": "󰖟", "name": "Browser", "command": "niralia open browser"},
+      {"icon": "󰀻", "name": "Apps", "command": "rofi-apps"},
+      {"icon": "󰒓", "name": "Settings", "command": "niralia settings"},
+      {"icon": "󰍛", "name": "System", "command": "niralia open monitor"}
+    ]
+  },
+  "widgets": {"enabled": true, "hideCovered": true, "visualiser": true},
+  "notifications": {"position": "top-right", "timeout": 5, "visible": 4, "history": 30, "dnd": false, "muted": []},
+  "wallpaper": {"paused": false, "pauseOnBattery": false},
+  "windows": {"fadeInactive": true, "inactiveOpacity": 80},
+  "power": {
+    "dim": 0, "lock": 0, "screenOff": 0, "suspend": 0,
+    "separateBattery": false,
+    "batteryDim": 2, "batteryLock": 5, "batteryScreenOff": 6, "batterySuspend": 15,
+    "lockBeforeSleep": true, "respectInhibitors": true
+  },
+  "apps": {"files": "", "browser": "", "editor": "", "terminal": ""},
+  "profile": {"name": ""},
+  "login": {"clock24": true, "picture": "photo", "rememberUser": true, "rememberSession": true}
+}

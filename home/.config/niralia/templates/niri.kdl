@@ -1,0 +1,105 @@
+// Written by Niralia from its settings and the wallpaper palette. Changes made here are lost.
+// Use the Niralia settings, nirimod or the files in ~/.config/niri/cfg, which are read after this one and win.
+layout {
+    gaps $gaps
+    focus-ring {
+        active-color "$accent"
+        inactive-color "$line"
+    }
+    insert-hint { color "${accent}88"; }
+    shadow {
+        $windows_shadow
+        softness 30
+        spread 4
+        offset x=0 y=8
+        color "#000000b0"
+        inactive-color "#00000080"
+    }
+}
+
+animations {
+    $animations
+}
+
+window-rule {
+    geometry-corner-radius $windows_rounding
+    clip-to-geometry true
+    draw-border-with-background false
+    background-effect {
+        blur $windows_blur
+        xray false
+    }
+}
+
+layer-rule {
+    match namespace="^niralia-wallpaper$$"
+    place-within-backdrop true
+}
+
+layer-rule {
+    match namespace="^niralia-bar$$"
+    geometry-corner-radius $bar_rounding
+    background-effect {
+        blur $bar_blur
+        xray false
+    }
+    shadow {
+        $bar_shadow
+        softness 30
+        spread 4
+        offset x=0 y=8
+        color "#000000b0"
+    }
+}
+
+layer-rule {
+    match namespace="^niralia-gallery$$"
+    geometry-corner-radius $menus_rounding
+    background-effect {
+        blur $menus_blur
+        xray false
+    }
+    shadow {
+        $menus_shadow
+        softness 30
+        spread 4
+        offset x=0 y=8
+        color "#000000b0"
+    }
+}
+
+// These cover the screen or animate, so they set their own blur region and draw their own shadow.
+layer-rule {
+    match namespace="^niralia-(tray-menu|dock|controls|wifi-menu|battery-menu|notifications|widgets)$$"
+    background-effect {
+        xray false
+    }
+}
+
+// Fullscreen, so they keep square corners.
+layer-rule {
+    match namespace="^rofi$$"
+    background-effect {
+        blur $launcher_blur
+        xray false
+    }
+}
+layer-rule {
+    match namespace="^logout_dialog$$"
+    background-effect {
+        blur $power_blur
+        xray false
+    }
+}
+
+window-rule {
+    match title="^Niralia Settings$$"
+    open-floating true
+    default-column-width { fixed 980; }
+    default-window-height { fixed 700; }
+}
+
+window-rule {
+    match title="^Niralia login preview$$"
+    open-floating true
+}

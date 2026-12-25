@@ -1,0 +1,6 @@
+[Unit]
+Description=Return to the previous login screen
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/niralia-login fallback

@@ -1,0 +1,12 @@
+* {
+    font: "$font 12";
+    paper: rgba($paper_rgb, $launcher_opacity);
+    rounding: ${launcher_rounding}px;
+    surface: $surface;
+    wash: $wash;
+    line: $line;
+    ink: $ink;
+    muted: $muted;
+    accent: $accent;
+    clear: transparent;
+}

@@ -1,0 +1,38 @@
+#!/bin/bash
+# Runs the login screen inside a small niri session. greetd starts this as the user "greeter".
+# After three failed starts in a row it asks for the login screen that was used before.
+run=${NIRALIA_GREETER_RUN:-/run/niralia-greeter}
+cache=${NIRALIA_GREETER_CACHE:-/var/cache/niralia-greeter}
+config=${NIRALIA_GREETER_CONFIG:-/usr/local/share/niralia/greeter.kdl}
+patience=${NIRALIA_GREETER_PATIENCE:-25}
+
+export HOME=$cache XDG_CACHE_HOME=$cache XDG_CONFIG_HOME=$cache/config XDG_STATE_HOME=$cache/state XDG_DATA_HOME=$cache/data
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=niri QT_QPA_PLATFORM=wayland QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+unset QT_QPA_PLATFORMTHEME
+
+rm -f "$run/ready" "$run/done"
+niri -c "$config" > "$run/log" 2>&1 &
+session=$!
+# A shutdown or a switch to another login screen is not a failure.
+trap 'kill "$session" 2>/dev/null; exit 0' TERM INT HUP
+
+(
+    for ((second = 0; second < patience; second++)); do
+        [ -e "$run/ready" ] && exit
+        sleep 1
+    done
+    echo "The login screen did not appear within $patience seconds." >> "$run/log"
+    kill "$session"
+) &
+watchdog=$!
+
+wait "$session"
+kill "$watchdog" 2>/dev/null
+if [ -e "$run/done" ]; then
+    rm -f "$run/failures"
+    exit 0
+fi
+failures=$(($(cat "$run/failures" 2>/dev/null || echo 0) + 1))
+echo "$failures" > "$run/failures"
+[ "$failures" -lt 3 ] || touch "$run/failed"
+exit 1

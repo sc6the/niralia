@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Keep Niralia's niri defaults and your own niri changes apart.
+
+status       Report what your niri files set by themselves. The shell follows those values.
+custom on    Use your own niri files, including changes made with nirimod.
+custom off   Put them aside and use the shell's defaults.
+reset        Go back to the shell's defaults for good. Your files are kept as a backup.
+
+Monitors and input devices belong to the computer, so display.kdl and input.kdl always stay.
+"""
+import argparse
+import datetime
+import filecmp
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+NIRI = CONFIG / "niri"
+ROOT = CONFIG / "niralia"
+CUSTOM = ROOT / "niri-custom"
+BACKUPS = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "niralia/niri-backups"
+DEFAULTS = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "niralia/niri"
+HARDWARE = {"cfg/display.kdl", "cfg/input.kdl"}
+
+TOKEN = re.compile(r"""
+    (?P<space>[^\S\n]+|\\[^\S\n]*(?://[^\n]*)?\n) | (?P<comment>//[^\n]*|/\*.*?\*/) | (?P<skip>/-) |
+    r(?P<hash>\#*)"(?P<raw>.*?)"(?P=hash) | \#+"(?P<raw2>.*?)"\#+ | "(?P<text>(?:\\.|[^"\\])*)" |
+    (?P<open>\{) | (?P<close>\}) | (?P<end>[;\n]) | (?P<equals>=) | (?P<word>[^\s{};="]+)
+""", re.X | re.S)
+
+
+def parse(text):
+    """Read KDL into (name, arguments, properties, children). Enough for looking values up."""
+    tokens = []
+    for match in TOKEN.finditer(text):
+        kind = match.lastgroup
+        if kind in ("space", "comment"):
+            continue
+        if kind in ("raw", "raw2", "text", "hash"):
+            value = next(match[key] for key in ("raw", "raw2", "text") if match[key] is not None)
+            tokens.append(("value", value))
+        else:
+            tokens.append((kind, match[0]))
+
+    def nodes(index):
+        found, words, properties, children, skip = [], [], {}, [], False
+        skip_next = False
+
+        def finish():
+            nonlocal words, properties, children, skip
+            if words and not skip:
+                found.append((words[0], words[1:], properties, children))
+            words, properties, children, skip = [], {}, [], False
+
+        while index < len(tokens):
+            kind, value = tokens[index]
+            index += 1
+            if kind == "skip":
+                if words:
+                    skip_next = True
+                else:
+                    skip = True
+            elif kind == "open":
+                inner, index = nodes(index)
+                if not skip_next:
+                    children = inner
+                skip_next = False
+                finish()
+            elif kind == "close":
+                finish()
+                return found, index
+            elif kind == "end":
+                finish()
+            elif kind in ("word", "value"):
+                if index < len(tokens) and tokens[index][0] == "equals":
+                    if not skip_next:
+                        properties[value] = tokens[index + 1][1]
+                    index += 2
+                elif not skip_next:
+                    words.append(value)
+                skip_next = False
+        finish()
+        return found, index
+
+    return nodes(0)[0]
+
+
+def load(path, seen=None):
+    """The nodes of a config with its includes in place, leaving out Niralia's own files."""
+    seen = seen if seen is not None else set()
+    path = path.resolve()
+    if path in seen or not path.is_file():
+        return []
+    seen.add(path)
+    result = []
+    for node in parse(path.read_text()):
+        if node[0] == "include" and node[1]:
+            target = Path(node[1][0]).expanduser()
+            if "niralia/current" not in node[1][0]:
+                result += load(target if target.is_absolute() else path.parent / target, seen)
+        else:
+            result.append(node)
+    return result
+
+
+def number(value):
+    try:
+        value = float(value)
+    except ValueError:
+        return None
+    return int(value) if value.is_integer() else value
+
+
+def overrides(nodes):
+    """Shared looks that these nodes set by themselves."""
+    found = {}
+    for name, _args, _props, children in nodes:
+        if name == "layout":
+            for child, args, _p, inner in children:
+                if child == "gaps" and args and number(args[0]) is not None:
+                    found["gaps"] = number(args[0])
+                elif child == "shadow":
+                    switches = [part[0] for part in inner if part[0] in ("on", "off")]
+                    if switches:
+                        found["shadow"] = switches[-1] == "on"
+        elif name == "window-rule":
+            matches = [child for child in children if child[0] in ("match", "exclude")]
+            for child, args, _p, inner in children:
+                if not matches and child == "geometry-corner-radius" and args and number(args[0]) is not None:
+                    found["rounding"] = round(number(args[0]))
+                elif not matches and child == "background-effect":
+                    for part, values, _q, _c in inner:
+                        if part == "blur" and values:
+                            found["blur"] = values[0].lstrip("#") == "true"
+                elif child == "opacity" and args and len(matches) == 1 and matches[0][2] == {"is-active": "false"}:
+                    found["inactive"] = round(100 * float(args[0]))
+    return found
+
+
+def files(folder):
+    return {path.relative_to(folder).as_posix() for path in [folder / "config.kdl", *folder.glob("cfg/*.kdl")]
+            if path.is_file()}
+
+
+def differences():
+    """Files that are not as the shell ships them."""
+    if not DEFAULTS.is_dir():
+        return []
+    mine, shipped = files(NIRI), files(DEFAULTS)
+    return sorted(name for name in (mine | shipped) - HARDWARE
+                  if name not in mine or name not in shipped
+                  or not filecmp.cmp(NIRI / name, DEFAULTS / name, shallow=False))
+
+
+def write_state():
+    state = {"custom": not CUSTOM.is_dir(), "overrides": overrides(load(NIRI / "config.kdl")),
+             "changed": differences(), "nirimod": shutil.which("nirimod") is not None}
+    target = ROOT / "niri-state.json"
+    text = json.dumps(state, indent=2) + "\n"
+    if not target.is_file() or target.read_text() != text:
+        part = target.with_suffix(".part")
+        part.write_text(text)
+        part.replace(target)
+    return state
+
+
+def swap(source):
+    """Replace the niri files with those from another folder, but only if niri accepts the result."""
+    # Beside the real folder, so relative includes find the same files.
+    trial = Path(tempfile.mkdtemp(prefix=".niri-check-", dir=CONFIG))
+    try:
+        shutil.copytree(source, trial, dirs_exist_ok=True)
+        for name in HARDWARE & files(NIRI):
+            (trial / name).parent.mkdir(exist_ok=True)
+            shutil.copy2(NIRI / name, trial / name)
+        check = subprocess.run(["niri", "validate", "-c", str(trial / "config.kdl")], capture_output=True, text=True)
+        if check.returncode:
+            message = re.sub(r"\x1b\[[\d;]*m", "", check.stderr or check.stdout).strip()
+            sys.exit(f"niri does not accept these files, so nothing was changed.\n{message}")
+        new = files(trial)
+        (NIRI / "cfg").mkdir(parents=True, exist_ok=True)
+        # The main file goes last: until then niri keeps reading a complete set.
+        for name in sorted(new, key=lambda name: name == "config.kdl"):
+            part = NIRI / (name + ".part")
+            shutil.copy2(trial / name, part)
+            part.replace(NIRI / name)
+        for name in files(NIRI) - new:
+            (NIRI / name).unlink()
+    finally:
+        shutil.rmtree(trial)
+
+
+def copy_files(target):
+    for name in files(NIRI):
+        (target / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(NIRI / name, target / name)
+
+
+def backup():
+    target = BACKUPS / datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    copy_files(target)
+    return target
+
+
+def reload():
+    subprocess.run(["niri", "msg", "action", "load-config-file"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=("status", "custom", "reset"))
+    parser.add_argument("value", nargs="?", choices=("on", "off"))
+    args = parser.parse_args()
+    if args.action == "custom" and not args.value:
+        parser.error("custom needs on or off")
+    if args.action != "status" and not (DEFAULTS / "config.kdl").is_file():
+        sys.exit(f"The shell's niri defaults are missing from {DEFAULTS}.")
+    ROOT.mkdir(parents=True, exist_ok=True)
+
+    if args.action == "custom" and args.value == "off" and not CUSTOM.is_dir():
+        part = Path(tempfile.mkdtemp(prefix=".niri-custom-", dir=ROOT))
+        try:
+            copy_files(part)
+            swap(DEFAULTS)
+        except BaseException:
+            shutil.rmtree(part)
+            raise
+        part.rename(CUSTOM)
+        reload()
+    elif args.action == "custom" and args.value == "on" and CUSTOM.is_dir():
+        if differences():
+            print(f"Changes made meanwhile are kept in {backup()}")
+        swap(CUSTOM)
+        shutil.rmtree(CUSTOM)
+        reload()
+    elif args.action == "reset":
+        print(f"Backup: {backup()}")
+        if CUSTOM.is_dir():
+            kept = BACKUPS / (datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S") + "-custom")
+            shutil.copytree(CUSTOM, kept)
+            print(f"Backup of your own files: {kept}")
+        swap(DEFAULTS)
+        if CUSTOM.is_dir():
+            shutil.rmtree(CUSTOM)
+        reload()
+    print(json.dumps(write_state(), indent=2))
+
+
+if __name__ == "__main__":
+    main()

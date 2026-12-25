@@ -1,0 +1,10 @@
+[
+  {"key": "cat", "name": "Cat", "ears": "/\\_/\\", "rest": "(=•ω•=)", "closed": "(=–ω–=)", "surprised": "(=°ω°=)", "tired": "(=˘ω˘=)"},
+  {"key": "bunny", "name": "Bunny", "ears": "(\\_/)", "rest": "(˶•×•˶)", "closed": "(˶–×–˶)", "surprised": "(˶°×°˶)", "tired": "(˶˘×˘˶)"},
+  {"key": "bear", "name": "Bear", "rest": "ʕ•ᴥ•ʔ", "closed": "ʕ–ᴥ–ʔ", "surprised": "ʕ°ᴥ°ʔ", "tired": "ʕ˘ᴥ˘ʔ"},
+  {"key": "classic", "name": "Classic", "rest": "(•ω•)", "closed": "(-ω-)", "surprised": "(°ω°)", "tired": "(˘ω˘)"},
+  {"key": "elephant", "name": "Elephant", "rest": "⊂•し•⊃", "closed": "⊂–し–⊃", "surprised": "⊂°し°⊃", "tired": "⊂˘し˘⊃"},
+  {"key": "sheep", "name": "Sheep", "rest": "Ꮚ•ω•Ꮚ", "closed": "Ꮚ–ω–Ꮚ", "surprised": "Ꮚ°ω°Ꮚ", "tired": "Ꮚ˘ω˘Ꮚ"},
+  {"key": "dog", "name": "Dog", "rest": "(ᐡ•ﻌ•ᐡ)", "closed": "(ᐡ–ﻌ–ᐡ)", "surprised": "(ᐡ°ﻌ°ᐡ)", "tired": "(ᐡ˘ﻌ˘ᐡ)"},
+  {"key": "ghost", "name": "Ghost", "hand": "ᜊ", "rest": "ᜊ(•o•ᜊ)", "closed": "ᜊ(–o–ᜊ)", "surprised": "ᜊ(°o°ᜊ)", "tired": "ᜊ(˘o˘ᜊ)"}
+]

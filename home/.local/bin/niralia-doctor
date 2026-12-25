@@ -1,0 +1,185 @@
+#!/bin/bash
+# Check that the programs Niralia uses are installed, and install the missing ones.
+#
+#   niralia-doctor                    Show what is there and what is missing
+#   niralia-doctor --install          Install what is required and missing
+#   niralia-doctor --install NAME...  Install these entries from the list
+#     --optional                      Also install the optional entries
+#     --yes                           Do not ask before installing
+#     --dry-run                       Only show the commands
+set -euo pipefail
+
+# LEVEL | PACKAGE | CHECK | PURPOSE
+# A check is a program, a file (with a slash), a font (font:NAME) or an installed package (pkg:NAME).
+requirements='
+required|niri|niri|The window manager
+required|quickshell|quickshell|Runs the shell
+required|qt6-multimedia|pkg:qt6-multimedia|Moving wallpapers
+required|qt6-multimedia-ffmpeg|pkg:qt6-multimedia-ffmpeg|Moving wallpapers
+required|qt6-svg|pkg:qt6-svg|Icons
+required|python|python3|Palettes and helpers
+required|python-gobject|/usr/lib/python3*/site-packages/gi/__init__.py|Opening apps and files
+required|ffmpeg|ffmpeg|Reads wallpapers
+required|foot|foot|Terminal
+required|rofi|rofi|App launcher
+required|wlogout|wlogout|Session menu
+required|gtklock|gtklock|Lock screen
+required|wl-clipboard|wl-paste|Copy and paste
+required|libnotify|notify-send|Messages
+required|libpulse|parec|Sound visualiser
+required|wireplumber|wpctl|Volume
+required|pipewire-pulse|pipewire-pulse|Sound
+required|playerctl|playerctl|Media keys
+required|brightnessctl|brightnessctl|Screen brightness
+required|networkmanager|nmcli|Wi-Fi menu
+required|upower|upower|Battery
+required|polkit-gnome|/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1|Password prompts
+required|xdg-utils|xdg-open|Default apps
+required|xdg-desktop-portal-gnome|/usr/lib/xdg-desktop-portal-gnome|Screen sharing
+required|xdg-desktop-portal-gtk|/usr/lib/xdg-desktop-portal-gtk|File dialogs
+required|adw-gtk-theme|/usr/share/themes/adw-gtk3-dark/index.theme|Look of GTK apps
+required|adwaita-icon-theme|/usr/share/icons/Adwaita/index.theme|Icons
+required|capitaine-cursors|/usr/share/icons/capitaine-cursors/index.theme|Pointer
+required|ttf-firacode-nerd|font:FiraCode Nerd Font|Symbols
+required|noto-fonts|font:Noto Sans|Text in other scripts
+optional|nirimod-git|nirimod|Window for niri settings
+optional|thunar|thunar|File manager
+optional|btop|btop|System monitor
+optional|fastfetch|fastfetch|System readout with your mascot
+optional|xwayland-satellite|xwayland-satellite|Older X11 apps
+optional|gnome-keyring|gnome-keyring-daemon|Saved passwords
+optional|power-profiles-daemon|powerprofilesctl|Power profiles
+optional|bluez|bluetoothd|Bluetooth
+optional|mpv|mpv|Plays audio files from the dock
+optional|noto-fonts-cjk|font:Noto Sans CJK JP|Chinese, Japanese and Korean text
+optional|ttf-jetbrains-mono-nerd|font:JetBrainsMono Nerd Font|Font pack
+optional|ttf-space-mono-nerd|font:SpaceMono Nerd Font|Font pack
+optional|ttf-victor-mono-nerd|font:VictorMono Nerd Font|Font pack
+optional|ttf-fantasque-nerd|font:FantasqueSansM Nerd Font|Font pack
+optional|ttf-bigblueterminal-nerd|font:BigBlueTermPlus Nerd Font|Font pack
+optional|ttf-3270-nerd|font:3270 Nerd Font|Font pack
+'
+
+install=false optional=false yes=false dry=false names=()
+for option in "$@"; do
+    case $option in
+        --install) install=true ;;
+        --optional) optional=true ;;
+        --yes) yes=true ;;
+        --dry-run) dry=true ;;
+        -h|--help) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit ;;
+        -*) sed -n '2,9s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+        *) names+=("$option") ;;
+    esac
+done
+export PATH="$PATH:/usr/lib:/usr/lib/bluetooth"
+
+present() {
+    case $1 in
+        font:*) command -v fc-list > /dev/null && [ -n "$(fc-list "${1#font:}" family)" ] ;;
+        pkg:*) pacman -Q "${1#pkg:}" > /dev/null 2>&1 ;;
+        */*) compgen -G "$1" > /dev/null ;;
+        *) command -v "$1" > /dev/null ;;
+    esac
+}
+run() {
+    if $dry; then printf 'Would run: %s\n' "$*"; else "$@"; fi
+}
+as_root() {
+    if [ "$(id -u)" = 0 ]; then run "$@"; else run sudo "$@"; fi
+}
+# "at_least 26.04 26.4.1" succeeds when the second version is not older.
+at_least() { [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
+
+missing=() failed=false
+while IFS='|' read -r level package check purpose; do
+    [ -n "$level" ] || continue
+    if present "$check"; then
+        state="ok"
+    else
+        state="missing"
+        [ "$level" = optional ] || failed=true
+        if [ ${#names[@]} = 0 ]; then
+            if [ "$level" = required ] || $optional; then missing+=("$package"); fi
+        fi
+    fi
+    for name in ${names[@]+"${names[@]}"}; do
+        # "nirimod" stands for nirimod-git.
+        if [ "$name" = "$package" ] || [ "$name" = "$check" ]; then
+            [ "$state" = ok ] || missing+=("$package")
+        fi
+    done
+    if ! $install; then
+        case $state-$level in
+            ok-*) mark="ok      " ;;
+            missing-required) mark="MISSING " ;;
+            *) mark="not used" ;;
+        esac
+        printf '%s  %-26s %s\n' "$mark" "$package" "$purpose"
+    fi
+done <<< "$requirements"
+
+if ! $install; then
+    if command -v niri > /dev/null && ! at_least 26.04 "$(niri --version | awk '{print $2}')"; then
+        echo "TOO OLD   niri                       Niralia needs 26.04 or newer for blur and shadows"
+        failed=true
+    fi
+    if command -v quickshell > /dev/null && ! at_least 0.3.0 "$(quickshell --version | awk '{print $2}' | tr -d ,)"; then
+        echo "TOO OLD   quickshell                 Niralia needs 0.3.0 or newer"
+        failed=true
+    fi
+    if command -v nmcli > /dev/null && [ -d /run/systemd/system ] && ! systemctl is-active --quiet NetworkManager; then
+        echo "note      NetworkManager is not running, so the Wi-Fi menu stays empty."
+    fi
+    if $failed; then
+        echo "Install what is missing with: niralia doctor --install"
+        exit 1
+    fi
+    echo "Everything required is installed."
+    exit
+fi
+
+if [ ${#missing[@]} = 0 ]; then echo "Nothing to install."; exit; fi
+command -v pacman > /dev/null || { echo "This needs Arch Linux or a system based on it. Missing: ${missing[*]}" >&2; exit 1; }
+
+repo=() aur=()
+for package in "${missing[@]}"; do
+    # Some systems, such as CachyOS, have AUR packages in their own repositories.
+    if pacman -Si "$package" > /dev/null 2>&1; then repo+=("$package"); else aur+=("$package"); fi
+done
+[ ${#repo[@]} = 0 ] || echo "From the repositories: ${repo[*]}"
+[ ${#aur[@]} = 0 ] || echo "From the AUR, which holds packages made by users: ${aur[*]}"
+if ! $yes && ! $dry; then
+    read -rp "Install these? [Y/n] " answer
+    case $answer in ''|[YyJj]*) ;; *) echo "Nothing was installed."; exit 1 ;; esac
+fi
+confirm=(); if $yes; then confirm=(--noconfirm); fi
+
+if [ ${#repo[@]} != 0 ]; then
+    as_root pacman -S --needed ${confirm[@]+"${confirm[@]}"} "${repo[@]}" || {
+        echo "pacman failed. If it could not find files, update first with: sudo pacman -Syu" >&2
+        exit 1
+    }
+fi
+if [ ${#aur[@]} != 0 ]; then
+    helper=$(command -v yay || command -v paru || true)
+    if [ "$(id -u)" = 0 ]; then
+        echo "AUR packages cannot be built as root. Run this as your own user." >&2
+        exit 1
+    fi
+    if [ -z "$helper" ]; then
+        echo "Neither yay nor paru is installed. Setting up yay…"
+        as_root pacman -S --needed ${confirm[@]+"${confirm[@]}"} base-devel git
+        if $dry; then
+            echo "Would build yay-bin from https://aur.archlinux.org/yay-bin.git"
+        else
+            folder=$(mktemp -d)
+            trap 'rm -rf -- "$folder"' EXIT
+            git clone --quiet --depth 1 https://aur.archlinux.org/yay-bin.git "$folder/yay-bin"
+            (cd "$folder/yay-bin" && makepkg --syncdeps --install --needed ${confirm[@]+"${confirm[@]}"})
+        fi
+        helper=yay
+    fi
+    run "$helper" -S --needed ${confirm[@]+"${confirm[@]}"} "${aur[@]}"
+fi
+$dry || echo "Installed."

@@ -1,0 +1,16 @@
+SettingsWindow 1.0 SettingsWindow.qml
+SettingRow 1.0 SettingRow.qml
+SettingPages 1.0 SettingPages.qml
+Toggle 1.0 Toggle.qml
+Picker 1.0 Picker.qml
+Choices 1.0 Choices.qml
+ProfilePage 1.0 ProfilePage.qml
+FontPage 1.0 FontPage.qml
+ShortcutsPage 1.0 ShortcutsPage.qml
+MutedApps 1.0 MutedApps.qml
+SoundPage 1.0 SoundPage.qml
+NetworkPage 1.0 NetworkPage.qml
+AppsPage 1.0 AppsPage.qml
+NiriPage 1.0 NiriPage.qml
+LoginPage 1.0 LoginPage.qml
+AboutPage 1.0 AboutPage.qml

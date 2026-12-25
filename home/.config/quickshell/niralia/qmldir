@@ -1,0 +1,32 @@
+singleton Theme 1.0 Theme.qml
+singleton Settings 1.0 Settings.qml
+BatteryDropdown 1.0 BatteryDropdown.qml
+WifiDropdown 1.0 WifiDropdown.qml
+NiraliaBar 1.0 NiraliaBar.qml
+NiraliaButton 1.0 NiraliaButton.qml
+NiraliaText 1.0 NiraliaText.qml
+GlassPanel 1.0 GlassPanel.qml
+ControlPanel 1.0 ControlPanel.qml
+WallpaperSurface 1.0 WallpaperSurface.qml
+WallpaperGallery 1.0 WallpaperGallery.qml
+NiraliaSlider 1.0 NiraliaSlider.qml
+DockMedia 1.0 DockMedia.qml
+ConsoleHeading 1.0 ConsoleHeading.qml
+ConsoleRule 1.0 ConsoleRule.qml
+MotionWallpaper 1.0 MotionWallpaper.qml
+TrayContextMenu 1.0 TrayContextMenu.qml
+MediaIsland 1.0 MediaIsland.qml
+DockMascot 1.0 DockMascot.qml
+BarButton 1.0 BarButton.qml
+Highlight 1.0 Highlight.qml
+MenuPopup 1.0 MenuPopup.qml
+IdleActions 1.0 IdleActions.qml
+Portrait 1.0 Portrait.qml
+singleton Notifications 1.0 Notifications.qml
+NotificationPopups 1.0 NotificationPopups.qml
+NotificationList 1.0 NotificationList.qml
+CommandDock 1.0 CommandDock.qml
+TrayMenu 1.0 TrayMenu.qml
+BarElements 1.0 BarElements.qml
+BarZone 1.0 BarZone.qml
+BarShelf 1.0 BarShelf.qml

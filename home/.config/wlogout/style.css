@@ -1,0 +1,26 @@
+@import url("../niralia/current/wlogout.css");
+
+window { background-color: alpha(@paper, 0.45); }
+button {
+    min-width: 132px;
+    min-height: 84px;
+    padding: 10px 14px;
+    border: none;
+    color: @ink;
+    background-repeat: no-repeat;
+    background-position: center 27%;
+    background-size: 44px 44px;
+    /* No blurred shadow: GTK redraws it on the CPU, about 145 ms per hover. */
+    box-shadow: none;
+    text-shadow: none;
+    transition: none;
+    font-weight: 600;
+    font-size: 14px;
+}
+button:hover, button:focus {
+    color: @accent;
+    background-color: mix(@paper, black, .22);
+    outline-style: none;
+}
+button:active { background-color: mix(@paper, black, .35); }
+

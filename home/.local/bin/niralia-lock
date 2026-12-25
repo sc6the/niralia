@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+
+action=${1:-lock}
+case "$action" in
+    lock|suspend|hibernate|lock-and-return) ;;
+    before-sleep)
+        # Runs until the next suspend. systemd waits for this program before it sleeps.
+        exec systemd-inhibit --what=sleep --mode=delay --who=Niralia --why='Lock the screen before sleep' \
+            sh -c 'gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 |
+                grep -m 1 -q "PrepareForSleep (true,)" && "$0" lock-and-return' "$0" ;;
+    *) printf 'Usage: niralia-lock [lock|suspend|hibernate|before-sleep]\n' >&2; exit 2 ;;
+esac
+
+theme=${XDG_CONFIG_HOME:-$HOME/.config}/niralia
+if command -v gtklock >/dev/null 2>&1 && [ -r "$theme/current/gtklock.css" ] && [ -r "$theme/lock.ui" ]; then
+    set -- --config "$theme/lock.ini" --style "$theme/current/gtklock.css" --layout "$theme/lock.ui"
+    # gtklock starts this command after the Wayland compositor confirms the lock.
+    if [ "$action" = suspend ] || [ "$action" = hibernate ]; then
+        set -- "$@" --lock-command "systemctl $action"
+    fi
+    # Return once the screen is locked, so that sleep can continue.
+    if [ "$action" = lock-and-return ]; then
+        set -- "$@" --daemonize
+    fi
+    exec gtklock "$@"
+fi
+
+if [ "$action" = lock ] || [ "$action" = lock-and-return ]; then
+    exec swaylock -f -C "$theme/current/swaylock"
+fi
+swaylock -f -C "$theme/current/swaylock"
+exec systemctl "$action"

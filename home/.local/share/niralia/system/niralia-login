@@ -1,0 +1,50 @@
+#!/bin/bash
+# Choose the login screen.
+set -eu
+previous=$(cat /etc/niralia/previous-login 2>/dev/null || true)
+usage() {
+    cat <<TEXT
+Usage: niralia-login COMMAND
+
+  status    Show which login screen is active
+  greetd    Use the Niralia login screen from the next start on
+  previous  Use the login screen from before from the next start on${previous:+ ($previous)}
+  $previous
+TEXT
+}
+need_root() { [ "$(id -u)" = 0 ] || { echo "Run this with sudo." >&2; exit 1; }; }
+current() { basename "$(readlink /etc/systemd/system/display-manager.service 2>/dev/null || echo none)" .service; }
+use() {
+    systemctl enable --force "$1.service"
+    echo "$1 is used from the next start on."
+}
+case ${1:-status} in
+    status)
+        echo "Active: $(current)"
+        echo "Previous: ${previous:-none}"
+        [ ! -e /run/niralia-greeter/failed ] || echo "The Niralia login screen could not start. See /run/niralia-greeter/log."
+        ;;
+    greetd)
+        need_root
+        [ -x /usr/local/lib/niralia/greeter-session ] && [ -f /etc/greetd/niralia.toml ] || { echo "The Niralia login screen is not installed." >&2; exit 1; }
+        rm -f /run/niralia-greeter/failed /run/niralia-greeter/failures
+        systemctl enable niralia-login-fallback.path
+        use greetd
+        ;;
+    fallback)
+        # Started by systemd. Only changes the running system, so the next start tries again.
+        need_root
+        systemctl stop greetd.service
+        rm -f /run/niralia-greeter/failed
+        if [ -n "$previous" ] && systemctl start "$previous.service"; then exit 0; fi
+        systemctl start getty@tty1.service
+        chvt 1
+        ;;
+    previous|"$previous")
+        need_root
+        [ -n "$previous" ] || { echo "No other login screen was in use before." >&2; exit 1; }
+        use "$previous"
+        ;;
+    -h|--help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

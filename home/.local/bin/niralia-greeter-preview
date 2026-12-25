@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Show the login screen in a window. It talks to a stand-in for greetd, so nobody is signed in.
+
+The password "wrong" fails and "code" asks for a second answer. Everything else is accepted.
+"""
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+
+
+def message(connection):
+    size = b""
+    while len(size) < 4:
+        part = connection.recv(4 - len(size))
+        if not part:
+            return None
+        size += part
+    data = b""
+    while len(data) < struct.unpack("=I", size)[0]:
+        data += connection.recv(65536)
+    return json.loads(data)
+
+
+def answer(connection, kind, **fields):
+    data = json.dumps({"type": kind, **fields}).encode()
+    connection.sendall(struct.pack("=I", len(data)) + data)
+
+
+def serve(listener, log):
+    while True:
+        try:
+            connection, _ = listener.accept()
+        except OSError:
+            return
+        step = ""
+        while request := message(connection):
+            kind = request["type"]
+            if kind == "create_session":
+                step = "password"
+                answer(connection, "auth_message", auth_message_type="secret", auth_message="Password: ")
+            elif kind == "post_auth_message_response":
+                response = request.get("response")
+                if step == "password" and response == "wrong":
+                    answer(connection, "error", error_type="auth_error", description="pam_authenticate: AUTH_ERR")
+                elif step == "password" and response == "code":
+                    step = "info"
+                    answer(connection, "auth_message", auth_message_type="info", auth_message="Use your second device.")
+                elif step == "info":
+                    step = "code"
+                    answer(connection, "auth_message", auth_message_type="visible", auth_message="Code: ")
+                else:
+                    answer(connection, "success")
+            else:
+                if kind == "start_session":
+                    print("Would start:", " ".join(request["cmd"]), *request.get("env", []), file=log, flush=True)
+                answer(connection, "success")
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="niralia-login-") as folder:
+        # The same files that the real login screen gets.
+        env = dict(os.environ, NIRALIA_GREETER_FOLDER=folder)
+        subprocess.run([str(Path(__file__).resolve().with_name("niralia-theme")), "sync-login"], env=env, check=True)
+        listener = socket.socket(socket.AF_UNIX)
+        listener.bind(f"{folder}/greetd.sock")
+        listener.listen()
+        threading.Thread(target=serve, args=(listener, sys.stdout), daemon=True).start()
+        env.update(GREETD_SOCK=f"{folder}/greetd.sock", NIRALIA_GREETER_PREVIEW="1",
+                   NIRALIA_GREETER_LOOK=f"{folder}/current", NIRALIA_GREETER_MEMORY=f"{folder}/last.json")
+        window = subprocess.Popen(["quickshell", "-p", str(CONFIG / "quickshell/niralia/greeter/shell.qml")], env=env)
+        signal.signal(signal.SIGTERM, lambda *_: window.terminate())
+        window.wait()
+
+
+if __name__ == "__main__":
+    main()

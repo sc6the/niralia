@@ -1,0 +1,12 @@
+// Looks from the Niralia settings. The files after it win, so changes made there or with nirimod count.
+include "../niralia/current/niri.kdl"
+include "./cfg/animation.kdl"
+include "./cfg/autostart.kdl"
+include "./cfg/keybinds.kdl"
+include "./cfg/input.kdl"
+include "./cfg/display.kdl"
+include "./cfg/layout.kdl"
+include "./cfg/rules.kdl"
+include "./cfg/misc.kdl"
+spawn-at-startup "/usr/bin/env" "GTK_THEME=adw-gtk3-dark" "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
+include "../niralia/current/niri-last.kdl"

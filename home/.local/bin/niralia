@@ -1,0 +1,41 @@
+#!/bin/sh
+# Control the Niralia shell.
+bin=$(dirname "$(readlink -f "$0")")
+call() { exec quickshell ipc -c niralia call niralia "$@"; }
+usage() {
+    cat <<'TEXT'
+Usage: niralia COMMAND
+
+  settings [PAGE]  Open the settings window
+  dock             Open or close the command dock
+  controls         Open sound and brightness
+  network          Open the Wi-Fi menu
+  wallpapers       Open the wallpaper gallery
+  widgets          Edit the desktop widgets
+  bar              Edit the bar layout
+  desktop          Show or hide the desktop
+  dnd              Turn do-not-disturb on or off
+  open KIND        Open files, browser, terminal, editor or monitor
+  lock             Lock the screen
+  logout           Open the session menu
+  start | restart  Start the shell, or start it again
+  doctor           Check that everything needed is installed
+TEXT
+}
+case ${1:-} in
+    settings) call settings "${2:-}" ;;
+    dock|controls|network|wallpapers|widgets|bar|desktop|dnd|refresh|close|state) call "$1" ;;
+    open) shift; exec "$bin/niralia-open" "$@" ;;
+    lock) exec "$bin/niralia-lock" ;;
+    logout) exec "$bin/niralia-logout" ;;
+    start) exec quickshell -n -d -c niralia ;;
+    restart)
+        # A plain signal: "quickshell kill" runs Quickshell 0.3's clean-up, which can crash.
+        for pid in $(quickshell list -c niralia -j 2>/dev/null | sed -n 's/.*"pid": *\([0-9]*\).*/\1/p'); do
+            kill "$pid" && while kill -0 "$pid" 2>/dev/null; do sleep .1; done
+        done
+        exec quickshell -n -d -c niralia ;;
+    doctor) shift; exec "$bin/niralia-doctor" "$@" ;;
+    ''|-h|--help|help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac
