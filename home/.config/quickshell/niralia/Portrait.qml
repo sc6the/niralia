@@ -6,7 +6,7 @@ ClippingRectangle {
     id: portrait
     property string mascotId: "cat"
     readonly property alias found: picture.found
-    radius: Math.min(width / 2, Theme.panelRadius * 14)
+    radius: Theme.panelRadius
     color: Qt.alpha(Theme.wash, .6)
     Image {
         id: picture

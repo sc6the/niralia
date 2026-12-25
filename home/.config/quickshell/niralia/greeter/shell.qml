@@ -183,29 +183,19 @@ ShellRoot {
         }
         background: Rectangle {
             radius: Math.max(0, root.radius - 2)
-            color: button.strong ? (!button.enabled ? root.wash : button.hovered || button.down ? root.ink : root.accent)
-                                 : Qt.rgba(0, 0, 0, button.down ? .32 : button.hovered ? .22 : 0)
-            border.width: button.visualFocus ? 1 : 0
-            border.color: button.strong ? root.paper : root.accent
+            color: button.strong ? (!button.enabled ? root.wash : button.hovered || button.down || button.visualFocus ? root.ink : root.accent)
+                                 : Qt.rgba(0, 0, 0, button.down || button.visualFocus ? .36 : button.hovered ? .22 : 0)
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
 
-    // Follows the rounding of the shell: corners get larger with the size of the thing.
-    function round(factor: real): real { return radius * factor; }
-    readonly property color card: Qt.alpha(wash, .55)
+    // As in the shell: panels have the rounding from the settings, controls inside them a little less.
+    readonly property real inner: Math.max(0, radius - 2)
+    readonly property color card: Qt.rgba(0, 0, 0, .2)
 
     component Card: Rectangle {
-        property bool outerTopLeft: false
-        property bool outerTopRight: false
-        property bool outerBottomLeft: false
-        property bool outerBottomRight: false
         color: root.card
-        radius: root.round(1.8)
-        topLeftRadius: outerTopLeft ? root.round(3.4) : radius
-        topRightRadius: outerTopRight ? root.round(3.4) : radius
-        bottomLeftRadius: outerBottomLeft ? root.round(3.4) : radius
-        bottomRightRadius: outerBottomRight ? root.round(3.4) : radius
+        radius: root.radius
     }
     component Action: Push {
         id: action
@@ -219,10 +209,8 @@ ShellRoot {
             Label { Layout.fillWidth: true; text: action.text; elide: Text.ElideRight; font.pixelSize: 16 * action.u }
         }
         background: Rectangle {
-            radius: root.round(1)
-            color: Qt.rgba(0, 0, 0, action.down ? .36 : action.hovered ? .24 : .12)
-            border.width: action.visualFocus ? 1 : 0
-            border.color: root.accent
+            radius: root.inner
+            color: Qt.rgba(0, 0, 0, action.down || action.visualFocus ? .4 : action.hovered ? .24 : .12)
         }
     }
     component Ring: Item {
@@ -295,7 +283,7 @@ ShellRoot {
                 visible: false
             }
             MultiEffect { anchors.fill: parent; source: picture; autoPaddingEnabled: false; blurEnabled: true; blurMax: 64; blur: 1 }
-            Rectangle { anchors.fill: parent; color: Qt.alpha(root.paper, .25) }
+            Rectangle { anchors.fill: parent; color: Qt.alpha(root.paper, .1) }
         }
 
         // Starts as a small tile with a lock, which turns and then opens into the whole card.
@@ -312,12 +300,27 @@ ShellRoot {
             scale: 0
             rotation: 180
 
-            RectangularShadow { anchors.fill: parent; radius: back.radius; blur: 34; offset.y: 8; color: "#90000000" }
+            // The shadow is cut out below the panel. Otherwise it would show through and darken it.
+            Item {
+                id: shade
+                anchors { fill: parent; margins: -60 }
+                visible: false
+                layer.enabled: true
+                RectangularShadow { anchors { fill: parent; margins: 60 } radius: back.radius; blur: 34; offset.y: 8; color: "#90000000" }
+            }
+            Item {
+                id: hole
+                anchors.fill: shade
+                visible: false
+                layer.enabled: true
+                Rectangle { anchors { fill: parent; margins: 60 } radius: back.radius }
+            }
+            MultiEffect { anchors.fill: shade; source: shade; maskEnabled: true; maskInverted: true; maskSource: hole; maskThresholdMin: .5; maskSpreadAtMin: 1 }
             Rectangle {
                 id: back
                 anchors.fill: parent
-                radius: root.round(4.6)
-                color: Qt.alpha(root.paper, Math.max(.6, root.options.opacity ?? .85))
+                radius: root.radius
+                color: Qt.alpha(root.paper, root.options.opacity ?? .85)
             }
             Label { id: lockIcon; anchors.centerIn: parent; text: "󰌾"; color: root.accent; font.pixelSize: 74 * screen.u }
 
@@ -353,7 +356,6 @@ ShellRoot {
                     Card {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 268 * screen.u
-                        outerTopLeft: true
                         ColumnLayout {
                             anchors { fill: parent; margins: 24 * screen.u }
                             spacing: 8 * screen.u
@@ -373,7 +375,7 @@ ShellRoot {
                                 spacing: 9 * screen.u
                                 Repeater {
                                     model: [root.accent, root.second, root.danger, root.ink, root.muted, root.line]
-                                    Rectangle { required property color modelData; width: 20 * screen.u; height: width; radius: Math.min(width / 2, root.round(1.5)); color: modelData }
+                                    Rectangle { required property color modelData; width: 20 * screen.u; height: width; radius: Math.min(width / 2, root.inner); color: modelData }
                                 }
                             }
                         }
@@ -381,7 +383,6 @@ ShellRoot {
                     Card {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        outerBottomLeft: true
                         ColumnLayout {
                             anchors { fill: parent; margins: 22 * screen.u }
                             spacing: 8 * screen.u
@@ -411,11 +412,8 @@ ShellRoot {
                                         Label { Layout.fillWidth: true; text: desk.text; elide: Text.ElideRight; color: desk.chosen ? root.paper : root.ink; font { pixelSize: 16 * screen.u; bold: desk.chosen } }
                                     }
                                     background: Rectangle {
-                                        radius: desk.chosen ? Math.min(height / 2, root.round(3)) : root.round(1)
-                                        color: desk.chosen ? root.accent : Qt.rgba(0, 0, 0, desk.hovered ? .24 : .12)
-                                        border.width: desk.visualFocus ? 2 : 0
-                                        border.color: root.ink
-                                        Behavior on radius { NumberAnimation { duration: 180 } }
+                                        radius: root.inner
+                                        color: desk.chosen ? (desk.visualFocus ? root.ink : root.accent) : Qt.rgba(0, 0, 0, desk.visualFocus ? .4 : desk.hovered ? .24 : .12)
                                         Behavior on color { ColorAnimation { duration: 180 } }
                                     }
                                 }
@@ -477,11 +475,8 @@ ShellRoot {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.preferredWidth: 196 * screen.u
                         Layout.preferredHeight: Layout.preferredWidth
-                        radius: Math.min(width / 2, root.round(14))
+                        radius: root.radius
                         color: root.card
-                        border.width: 3 * screen.u
-                        border.color: root.failed ? root.danger : root.busy || password.activeFocus && password.text ? root.accent : "transparent"
-                        Behavior on border.color { ColorAnimation { duration: 180 } }
                         Image {
                             id: portrait
                             anchors.fill: parent
@@ -521,7 +516,7 @@ ShellRoot {
                         selectionColor: root.accent
                         selectedTextColor: root.paper
                         font { family: root.typeface; pixelSize: 20 * screen.u; bold: true }
-                        background: Rectangle { radius: root.round(1); color: Qt.rgba(0, 0, 0, username.activeFocus ? .25 : username.hovered ? .12 : 0) }
+                        background: Rectangle { radius: root.inner; color: Qt.rgba(0, 0, 0, username.activeFocus ? .25 : username.hovered ? .12 : 0) }
                         onAccepted: password.forceActiveFocus()
                     }
                     Item { Layout.fillHeight: true }
@@ -530,10 +525,8 @@ ShellRoot {
                         id: pill
                         Layout.fillWidth: true
                         Layout.preferredHeight: 60 * screen.u
-                        radius: Math.min(height / 2, root.round(4))
-                        color: root.card
-                        border.width: password.activeFocus ? 1 : 0
-                        border.color: Qt.alpha(root.failed ? root.danger : root.accent, .7)
+                        radius: Math.min(height / 2, root.inner)
+                        color: Qt.rgba(0, 0, 0, password.activeFocus ? .3 : .2)
                         Label {
                             id: state
                             anchors { left: parent.left; leftMargin: 20 * screen.u; verticalCenter: parent.verticalCenter }
@@ -590,7 +583,7 @@ ShellRoot {
                                         id: dot
                                         width: 13 * screen.u
                                         height: width
-                                        radius: Math.min(width / 2, root.round(1))
+                                        radius: Math.min(width / 2, root.inner)
                                         color: password.selectedText ? root.accent : root.ink
                                         scale: 0
                                         Component.onCompleted: scale = 1
@@ -608,10 +601,8 @@ ShellRoot {
                             Accessible.name: root.prompt ? "Continue" : "Sign in"
                             onClicked: password.accepted()
                             background: Rectangle {
-                                radius: go.usable ? Math.min(height / 2, root.round(3)) : Math.min(height / 2, root.round(1.5))
-                                color: go.usable ? (go.hovered || go.down ? root.ink : root.accent) : Qt.rgba(0, 0, 0, .16)
-                                border.width: go.visualFocus ? 2 : 0
-                                border.color: root.ink
+                                radius: root.inner
+                                color: go.usable ? (go.hovered || go.down || go.visualFocus ? root.ink : root.accent) : Qt.rgba(0, 0, 0, .16)
                                 Behavior on color { ColorAnimation { duration: 160 } }
                             }
                             contentItem: Label { text: "󰁔"; horizontalAlignment: Text.AlignHCenter; color: go.usable ? root.paper : root.muted; font.pixelSize: 21 * screen.u }
@@ -650,7 +641,6 @@ ShellRoot {
                     Card {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        outerTopRight: true
                         GridLayout {
                             anchors { fill: parent; margins: 24 * screen.u }
                             columns: 2
@@ -667,7 +657,6 @@ ShellRoot {
                     Card {
                         Layout.fillWidth: true
                         Layout.preferredHeight: actions.implicitHeight + 44 * screen.u
-                        outerBottomRight: true
                         ColumnLayout {
                             id: actions
                             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 22 * screen.u }

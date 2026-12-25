@@ -124,7 +124,7 @@ PAM
     systemctl daemon-reload
     /usr/local/bin/niralia-login greetd
     echo
-    echo "The new login screen appears after a restart. If it cannot start three times, ${active} takes over by itself."
+    echo "The new login screen appears after a restart. If it cannot start three times, $(cat /etc/niralia/previous-login 2>/dev/null || echo 'a text console') takes over by itself."
     echo "To go back by hand: sudo niralia-login previous. From a text console (Ctrl+Alt+F3) this works too."
 fi
 [ ! -d "$backup" ] || echo "Replaced files: $backup"
