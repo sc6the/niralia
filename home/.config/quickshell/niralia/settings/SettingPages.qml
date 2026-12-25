@@ -82,7 +82,8 @@ QtObject {
         {key: "wallpaper", name: "Wallpaper", icon: "󰸉", rows: [
             {type: "button", name: "Wallpaper", hint: "The colours of the whole desktop come from it", label: "Open gallery", run: () => Settings.run("niralia wallpapers")},
             {type: "switch", path: "wallpaper.paused", name: "Pause moving wallpapers"},
-            {type: "switch", path: "wallpaper.pauseOnBattery", name: "Pause on battery", hint: "Shows the still picture instead, which saves power"}
+            {type: "switch", path: "wallpaper.pauseOnBattery", name: "Pause on battery", hint: "Shows the still picture instead, which saves power"},
+            {type: "switch", path: "wallpaper.fitScreen", name: "Fit videos to the screen", hint: "Plays a smaller copy of videos larger than the screen. The original is kept"}
         ]},
         {key: "bar", name: "Bar", icon: "󰍜", rows: [
             {type: "button", name: "Elements", hint: "Drag elements between left, centre and right, or hide them", label: "Edit layout", run: () => Settings.run("niralia bar")},

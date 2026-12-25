@@ -28,7 +28,7 @@
   },
   "widgets": {"enabled": true, "hideCovered": true, "visualiser": true},
   "notifications": {"position": "top-right", "timeout": 5, "visible": 4, "history": 30, "dnd": false, "muted": []},
-  "wallpaper": {"paused": false, "pauseOnBattery": false},
+  "wallpaper": {"paused": false, "pauseOnBattery": false, "fitScreen": true},
   "windows": {"fadeInactive": true, "inactiveOpacity": 80},
   "power": {
     "dim": 0, "lock": 0, "screenOff": 0, "suspend": 0,

@@ -136,6 +136,10 @@ changes off and on again, and goes back to the shell's defaults.
 The gallery shows pictures and videos from `~/Pictures/Wallpapers`, and can search
 [Wallhaven](https://wallhaven.cc). `niralia-theme apply FILE` sets one from a script.
 
+Videos larger than the screen are played from a smaller copy, made with ffmpeg in the
+background and kept in `~/.cache/niralia/clips`. The original is not changed.
+**Fit videos to the screen** in the settings turns this off.
+
 ![Wallpaper gallery](screenshots/wallpapers.jpg)
 
 ## Login screen

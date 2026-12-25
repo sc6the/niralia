@@ -26,6 +26,7 @@ IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".avif", ".bmp", ".tif", ".tiff"}
 MOTION = {".mp4", ".webm", ".mkv", ".mov", ".gif", ".m4v"}
 EXTENSIONS = IMAGES | MOTION
 POSTERS = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "niralia/posters"
+CLIPS = POSTERS.parent / "clips"
 GREETER = Path(os.environ.get("NIRALIA_GREETER_FOLDER") or "/var/lib/niralia-greeter")
 GREETER_COLORS = ("paper", "surface", "wash", "line", "ink", "muted", "accent", "second", "danger")
 OUTPUTS = ("niri.kdl", "niri-last.kdl", "foot.ini", "rofi.rasi", "gtk.css", "wlogout.css", "btop.theme", "swaylock",
@@ -293,6 +294,9 @@ def refresh():
             os.link(CURRENT / image, generation / image)
         fields = {key: state.pop(key) for key in ("source", "wallpaper", "motion")}
         fields["wallpaper"] = (generation / "wallpaper.png").as_uri()
+        source = Path(fields["source"])
+        if source.is_file():
+            fields["motion"] = motion_clip(source)
         for key in ("font", "fontpack"):
             state.pop(key, None)
         render(generation, state, fields)
@@ -347,10 +351,16 @@ def apply(source):
     if len(sample) != 72 * 48 * 3:
         raise ValueError(f"No image frame decoded: {source}")
     colors = palette(sample)
+    try:
+        size = fitted_size(source)
+    except (KeyError, IndexError, ValueError, OSError, subprocess.SubprocessError):
+        size = None
+    scale = (f"scale={size[0]}:{size[1]}:flags=lanczos,setsar=1" if size else
+             "scale=w='min(iw,3840)':h='min(ih,2160)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,setsar=1")
     generation = Path(tempfile.mkdtemp(prefix="palette-", dir=ROOT))
     try:
         wallpaper = generation / "wallpaper.png"
-        ffmpeg(*source_options, "-i", str(source), "-vf", "scale=w='min(iw,3840)':h='min(ih,2160)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,setsar=1",
+        ffmpeg(*source_options, "-i", str(source), "-vf", scale,
                "-frames:v", "1", "-threads", "1", "-update", "1", str(wallpaper))
         if not wallpaper.is_file():
             raise ValueError(f"No poster frame decoded: {source}")
@@ -358,7 +368,7 @@ def apply(source):
                "-frames:v", "1", "-threads", "1", "-q:v", "3", "-update", "1",
                str(generation / "lock-wallpaper.jpg"))
         render(generation, colors, {"source": str(source), "wallpaper": wallpaper.as_uri(),
-                                    "motion": source.as_uri() if motion else ""})
+                                    "motion": motion_clip(source)})
     except BaseException:
         shutil.rmtree(generation)
         raise
@@ -394,6 +404,96 @@ def foot_osc(colors):
              "muted", "danger", "green", "gold", "accent", "second", "ink", "white"]
     return "".join(f"\x1b]4;{idx};{colors[name]}\x1b\\" for idx, name in enumerate(slots)) + (
         f"\x1b]10;{colors['ink']}\x1b\\\x1b]11;{colors['paper']}\x1b\\")
+
+
+def screens():
+    """The size of every connected screen in pixels."""
+    try:
+        outputs = json.loads(subprocess.check_output(("niri", "msg", "--json", "outputs"),
+                                                     stderr=subprocess.DEVNULL, timeout=3))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+    sizes = []
+    for output in outputs.values():
+        if output.get("current_mode") is None or not output.get("logical"):
+            continue
+        mode = output["modes"][output["current_mode"]]
+        size = mode["width"], mode["height"]
+        sizes.append(size[::-1] if "90" in output["logical"]["transform"] or "270" in output["logical"]["transform"] else size)
+    return sizes
+
+
+def fitted_size(source):
+    """The smallest size of a wallpaper that still fills every screen, or None if it is not larger than that."""
+    sizes = screens() if settings()["wallpaper"]["fitScreen"] else []
+    if not sizes:
+        return None
+    probe = json.loads(subprocess.check_output(
+        ("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=width,height:stream_side_data=rotation", "-of", "json", str(source)), stderr=subprocess.DEVNULL))
+    stream = probe["streams"][0]
+    width, height = stream["width"], stream["height"]
+    # ffmpeg turns videos that were recorded sideways.
+    if any(round(float(data.get("rotation", 0))) % 180 for data in stream.get("side_data_list", [])):
+        width, height = height, width
+    scale = max(max(across / width, down / height) for across, down in sizes)
+    if scale >= 1:
+        return None
+    return tuple(math.ceil(round(side * scale, 3) / 2) * 2 for side in (width, height))
+
+
+def fitted_clip(source):
+    """Where the copy of a video in the size of the screen belongs, and that size. None if it needs no copy."""
+    try:
+        size = fitted_size(source)
+    except (KeyError, IndexError, ValueError, OSError, subprocess.SubprocessError):
+        size = None
+    if not size:
+        return None
+    fingerprint = f"{source}:{source.stat().st_mtime_ns}:{size[0]}x{size[1]}".encode()
+    return CLIPS / (hashlib.sha256(fingerprint).hexdigest() + ".mp4"), size
+
+
+def motion_clip(source):
+    """The video to play: the copy in the size of the screen once it exists, until then the original."""
+    if source.suffix.lower() not in MOTION:
+        return ""
+    fitted = fitted_clip(source) if source.is_file() else None
+    return (fitted[0] if fitted and fitted[0].is_file() else source).as_uri()
+
+
+def fit():
+    """Make the copy of the current video. Returns whether there is a new one."""
+    CLIPS.mkdir(parents=True, exist_ok=True)
+    with (CLIPS / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        source = Path(read_state().get("source", ""))
+        if source.suffix.lower() not in MOTION or not source.is_file():
+            return False
+        fitted = fitted_clip(source)
+        if not fitted:
+            return False
+        target, (width, height) = fitted
+        if not target.is_file():
+            with tempfile.TemporaryDirectory(dir=CLIPS) as folder:
+                clip = Path(folder) / "clip.mp4"
+                subprocess.run(["nice", "-n", "19", "ffmpeg", "-nostdin", "-v", "error", "-i", str(source), "-map", "0:v:0",
+                                "-vf", f"scale={width}:{height}:flags=lanczos,setsar=1", "-c:v", "libx264", "-preset", "medium",
+                                "-crf", "18", "-pix_fmt", "yuv420p", "-threads", str(max(1, (os.cpu_count() or 2) // 2)),
+                                "-movflags", "+faststart", str(clip)], capture_output=True, check=True)
+                clip.replace(target)
+        return read_state().get("motion") != target.as_uri()
+
+
+def fit_later():
+    """Converting takes a while, so the wallpaper is shown first and its copy made in the background."""
+    source = Path(read_state().get("source", ""))
+    if source.suffix.lower() not in MOTION or not source.is_file():
+        return
+    fitted = fitted_clip(source)
+    if fitted and not fitted[0].is_file():
+        subprocess.Popen((sys.executable, os.path.abspath(__file__), "fit"), start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def motion_poster(path):
@@ -475,7 +575,7 @@ def desktop_status():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("init", "apply", "import", "catalog", "status", "font", "refresh", "sync-login"))
+    parser.add_argument("action", choices=("init", "apply", "import", "catalog", "status", "font", "refresh", "fit", "sync-login"))
     parser.add_argument("path", nargs="?", type=Path, help="wallpaper, or the font pack for the font action")
     parser.add_argument("--no-reload", action="store_true")
     args = parser.parse_args()
@@ -489,15 +589,20 @@ def main():
         print(json.dumps(desktop_status()))
     else:
         ROOT.mkdir(parents=True, exist_ok=True)
+        # Outside the lock, so that another wallpaper can be chosen while a video is converted.
+        if args.action == "fit" and not fit():
+            return
         with (ROOT / ".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             if args.action == "sync-login":
                 sync_greeter()
                 return
-            if args.action == "refresh":
+            if args.action in ("refresh", "fit"):
                 refresh()
                 # The colours are the same, so other apps need no update.
                 finish(reload=not args.no_reload, apps=False)
+                if args.action == "refresh":
+                    fit_later()
                 return
             if args.action == "font":
                 select_font(str(args.path))
@@ -517,6 +622,7 @@ def main():
             try:
                 apply(source)
                 finish(reload=not args.no_reload)
+                fit_later()
             except BaseException:
                 if created and read_state().get("source") != str(source):
                     source.unlink(missing_ok=True)
