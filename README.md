@@ -15,6 +15,10 @@ from your wallpaper.
 | --- | --- |
 | ![Bar layout editing](screenshots/edit-bar.png) | ![Login screen](screenshots/login.png) |
 
+The same shell with another wallpaper, font and bar layout:
+
+![Niralia in blue and red, set up with a personal wallpaper](screenshots/personal.png)
+
 ## Install
 
 Niralia needs Arch Linux or a system based on it, such as CachyOS.
