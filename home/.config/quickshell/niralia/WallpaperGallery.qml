@@ -177,7 +177,7 @@ PanelWindow {
                 Item { Layout.fillWidth: true }
                 NiraliaButton {
                     visible: gallery.tab === "motion" && !!Theme.palette.motion
-                    text: Theme.motionPaused ? "󰐊  Resume motion" : "󰏤  Pause motion"
+                    text: Settings.get("wallpaper.paused") === true ? "󰐊  Resume motion" : "󰏤  Pause motion"
                     onClicked: Settings.set("wallpaper.paused", Settings.get("wallpaper.paused") !== true)
                 }
                 NiraliaButton {

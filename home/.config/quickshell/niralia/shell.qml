@@ -151,12 +151,15 @@ ShellRoot {
             id: wallpaperSurface
             readonly property var workspace: shell.workspaces.find(ws => ws.is_active && ws.output === screen?.name) ?? null
             readonly property var activeSize: shell.windows[workspace?.active_window_id]?.layout?.window_size ?? [0, 0]
+            readonly property var activeLayout: shell.windows[workspace?.active_window_id]?.layout ?? null
             readonly property bool isMain: screen === shell.mainScreen
+            overview: shell.overviewOpen
             raised: !shell.overviewOpen && shell.clearedWorkspaces.includes(workspace?.id) || isMain && shell.editingWidgets && !widgetLayer.picking
             // The widgets take the keyboard instead when they are on this screen.
             takesKeyboard: !(isMain && widgetLayer.visible)
             // Fullscreen windows are drawn over the bar's layer.
             overFullscreen: activeSize[0] >= screen?.width && activeSize[1] >= screen?.height
+            overMaximized: !!activeLayout?.pos_in_scrolling_layout && activeLayout.tile_size[0] >= screen?.width - 2 * Settings.shared("gaps") - 1
             function syncPrimary(): void {
                 if (screen === shell.mainScreen)
                     shell.primaryWallpaper = wallpaperSurface;

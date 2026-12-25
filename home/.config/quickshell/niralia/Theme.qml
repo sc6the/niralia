@@ -14,7 +14,10 @@ QtObject {
     readonly property string family: palette.font || "DotMatrix Mono Icons"
     readonly property string fontPack: palette.fontpack || ""
     property var palette: ({})
-    readonly property bool motionPaused: Settings.get("wallpaper.paused") === true || Settings.get("wallpaper.pauseOnBattery") === true && UPower.onBattery
+    // Not known until the battery is ready, when it reads as empty.
+    readonly property bool batteryLow: UPower.onBattery && UPower.displayDevice?.ready === true
+        && UPower.displayDevice.isLaptopBattery && UPower.displayDevice.percentage < .20
+    readonly property bool motionPaused: batteryLow || Settings.get("wallpaper.paused") === true || Settings.get("wallpaper.pauseOnBattery") === true && UPower.onBattery
     readonly property color paper: palette.paper || "#141c24"
     readonly property color surface: palette.surface || paper
     readonly property color wash: palette.wash || surface

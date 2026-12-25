@@ -11,6 +11,10 @@ Scope {
     readonly property bool onBattery: UPower.onBattery && Settings.get("power.separateBattery") === true
     readonly property bool respect: Settings.get("power.respectInhibitors") !== false
     property bool dimmed: false
+    // Once each time the battery gets low, so another profile can still be chosen.
+    readonly property bool batteryLow: Theme.batteryLow
+    onBatteryLowChanged: if (batteryLow) PowerProfiles.profile = PowerProfile.PowerSaver
+    Component.onCompleted: if (batteryLow) PowerProfiles.profile = PowerProfile.PowerSaver
     function minutes(key: string): real {
         return Settings.get("power." + (onBattery ? "battery" + key[0].toUpperCase() + key.slice(1) : key)) ?? 0;
     }

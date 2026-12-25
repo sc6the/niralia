@@ -1,11 +1,12 @@
 import QtQuick
 import Quickshell
+import Quickshell.Services.UPower
 import Quickshell.Wayland
 
 PanelWindow {
     id: surface
     required property ShellScreen modelData
-    readonly property string motionStatus: !Theme.palette.motion ? "" : Theme.motionPaused ? "paused"
+    readonly property string motionStatus: !Theme.palette.motion ? "" : Theme.motionPaused || covered ? "paused"
         : motionLayer.item?.playbackError ? "error" : motionLayer.item?.ready && motionLayer.item?.playing ? "playing" : "starting"
     readonly property string motionError: motionLayer.item?.playbackError ?? ""
     readonly property int motionPosition: motionLayer.item?.position ?? 0
@@ -17,6 +18,12 @@ PanelWindow {
     property bool raised: false
     property bool overFullscreen: false
     property bool takesKeyboard: true
+    property bool overview: false
+    // A window as wide as the screen leaves only the gaps around it.
+    property bool overMaximized: false
+    // A video stops behind a fullscreen window, and to save power behind a maximized one.
+    readonly property bool covered: !raised && !overview
+        && (overFullscreen || overMaximized && PowerProfiles.profile === PowerProfile.PowerSaver)
     WlrLayershell.layer: !raised ? WlrLayer.Background : overFullscreen ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: raised && takesKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "niralia-wallpaper"
@@ -76,6 +83,7 @@ PanelWindow {
             active: !!Theme.palette.motion && !Theme.motionPaused
             sourceComponent: MotionWallpaper {
                 clip: Theme.palette.motion || ""
+                covered: surface.covered
             }
             opacity: item?.ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.time(300) } }

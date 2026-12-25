@@ -4,6 +4,8 @@ import QtMultimedia
 Item {
     id: motion
     required property url clip
+    // Nothing of the video can be seen. It keeps its frame and goes on from there.
+    property bool covered: false
     property bool ready: false
     property string playbackError: ""
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
@@ -12,6 +14,21 @@ Item {
     onClipChanged: {
         ready = false;
         playbackError = "";
+    }
+
+    onCoveredChanged: {
+        if (covered)
+            return resting.restart();
+        resting.stop();
+        if (player.playbackState === MediaPlayer.PausedState)
+            player.play();
+    }
+    onReadyChanged: if (ready && covered) resting.restart()
+    // Wait until the window has finished growing.
+    Timer {
+        id: resting
+        interval: 700
+        onTriggered: if (motion.covered && motion.ready) player.pause()
     }
 
     Timer {
