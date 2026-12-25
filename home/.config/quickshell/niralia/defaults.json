@@ -11,7 +11,7 @@
     "hover": true, "clock24": true, "seconds": false, "date": true, "titleWidth": 600,
     "left": ["power", "network", "workspaces", "title"],
     "center": ["dock"],
-    "right": ["volume", "battery", "tray", "settings"]
+    "right": ["volume", "battery", "tray", "notifications", "settings"]
   },
   "dock": {
     "media": true,
