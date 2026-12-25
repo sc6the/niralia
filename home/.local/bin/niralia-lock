@@ -6,8 +6,9 @@ case "$action" in
     lock|suspend|hibernate|lock-and-return) ;;
     before-sleep)
         # Runs until the next suspend. systemd waits for this program before it sleeps.
-        exec systemd-inhibit --what=sleep --mode=delay --who=Niralia --why='Lock the screen before sleep' \
-            sh -c 'gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 |
+        # Each step ends with the one that started it, so nothing stays behind when the shell stops.
+        exec setpriv --pdeathsig TERM systemd-inhibit --what=sleep --mode=delay --who=Niralia --why='Lock the screen before sleep' \
+            setpriv --pdeathsig TERM sh -c 'setpriv --pdeathsig TERM gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 |
                 grep -m 1 -q "PrepareForSleep (true,)" && "$0" lock-and-return' "$0" ;;
     *) printf 'Usage: niralia-lock [lock|suspend|hibernate|before-sleep]\n' >&2; exit 2 ;;
 esac
