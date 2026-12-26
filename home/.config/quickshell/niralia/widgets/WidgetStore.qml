@@ -96,12 +96,10 @@ Singleton {
             {key: "round", name: "Round", size: [12, 12], shape: "bare"}]}
     ]
 
-    // The arrangement of the Caelestia desktop. Sizes past the edge are cut to the screen.
+    // The arrangement of a new desktop, in the bottom left corner.
     readonly property var standard: [
-        {id: "wave", type: "wave", look: "wave", shape: "bare", x: 0, y: 999, w: 999, h: 19},
-        {id: "clock", type: "clock", look: "wide", shape: "synced", x: 0, y: 0, w: 30, h: 12},
-        {id: "lyrics", type: "lyrics", look: "lines", shape: "synced", x: 0, y: 12, w: 15, h: 12},
-        {id: "system", type: "system", look: "bars", shape: "synced", x: 15, y: 12, w: 15, h: 12}
+        {id: "system", type: "system", look: "graph", shape: "synced", x: 0, y: -19, w: 18, h: 9},
+        {id: "clock", type: "clock", look: "wide", shape: "synced", x: 0, y: -10, w: 24, h: 9}
     ]
 
     function info(type: string): var { return catalog.find(entry => entry.type === type) ?? null; }
@@ -111,9 +109,11 @@ Singleton {
         return looks.find(entry => entry.key === widget.look) ?? looks[0] ?? null;
     }
     // Saved in grid steps, and kept on screens smaller than the one they were arranged on.
+    // A negative row counts from the bottom.
     function cells(widget: var): var {
         const w = Math.min(widget?.w ?? 1, columns), h = Math.min(widget?.h ?? 1, rows);
-        return {x: Math.max(0, Math.min(columns - w, widget?.x ?? 0)), y: Math.max(0, Math.min(rows - h, widget?.y ?? 0)), w: w, h: h};
+        const y = widget?.y ?? 0;
+        return {x: Math.max(0, Math.min(columns - w, widget?.x ?? 0)), y: Math.max(0, Math.min(rows - h, y < 0 ? rows + y : y)), w: w, h: h};
     }
     function staysOnTop(widget: var): bool { return widget?.type === "mascot" && !!option(widget, "onTop"); }
     function option(widget: var, key: string): var {
@@ -135,7 +135,7 @@ Singleton {
             change(id, {look: key, shape: chosen.shape, w: chosen.size[0], h: chosen.size[1]});
     }
     function freeSpot(w: int, h: int): var {
-        const taken = widgets.filter(widget => !info(widget.type)?.passive);
+        const taken = widgets.filter(widget => !info(widget.type)?.passive).map(cells);
         for (let y = 0; y + h <= rows; y++)
             for (let x = 0; x + w <= columns; x++)
                 if (!taken.some(other => x < other.x + other.w && other.x < x + w && y < other.y + other.h && other.y < y + h))

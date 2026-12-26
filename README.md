@@ -75,7 +75,7 @@ Open them with Super + Comma, from the dock, or with `niralia settings`.
 Rounding, gaps, opacity, blur, shadow and animation length are shared by the whole
 shell. Under Appearance, each part (windows, bar, menus, widgets, notifications,
 launcher, session menu, lock screen, login screen) can stop following and use its
-own values.
+own values. Windows and the bar do so by default.
 
 The file is `~/.config/niralia/settings.json`. It holds only what you changed.
 About has buttons to export, import and reset it.
@@ -117,7 +117,7 @@ changes off and on again, and goes back to the shell's defaults.
 
 | Input | Action |
 | --- | --- |
-| Hover or click the mascot | Open the dock, or keep it open |
+| Click the mascot | Open the dock |
 | Super + D | Apps |
 | Super + Return | Terminal |
 | Super + T | Files |
@@ -168,8 +168,8 @@ which keys were pressed. It runs as an unprivileged user without network access.
 There is no account and no telemetry. The installer downloads programs and the
 default wallpaper. After that, three features use the internet:
 
-- The lyrics widget, which is on the desktop by default, sends the title and artist
-  of the playing song to [LRCLIB](https://lrclib.net). Remove the widget to stop it.
+- The lyrics widget, if you add it, sends the title and artist of the playing song to
+  [LRCLIB](https://lrclib.net).
 - The weather widget, and a mascot set to tell the weather, send the city you type to
   [Open-Meteo](https://open-meteo.com).
 - The gallery contacts Wallhaven when you open that tab.
